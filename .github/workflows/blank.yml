@@ -122,10 +122,30 @@ jobs:
 
   code-check:
     runs-on: ubuntu-latest
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            libgl1-mesa-dev \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libxcursor-dev \
+            libxinerama-dev \
+            libxfixes-dev \
+            libxext-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            git \
+            cmake \
+            pkg-config
+
       - name: Check CMake Syntax
         run: |
           cmake --version
