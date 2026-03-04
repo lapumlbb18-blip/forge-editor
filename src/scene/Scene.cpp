@@ -4,6 +4,20 @@
 
 namespace forge {
 
+// Entity implementation
+Entity::Entity(EntityId id, Scene* registry) 
+    : m_Id(id), m_Registry(registry) {
+}
+
+void Entity::Destroy() {
+    if (m_Registry) {
+        m_Registry->DestroyEntity(*this);
+    }
+    m_Id = INVALID_ENTITY_ID;
+    m_Registry = nullptr;
+}
+
+// Scene implementation
 Scene::Scene() {
 }
 
@@ -60,18 +74,19 @@ bool Scene::Save(const std::string& path) {
 }
 
 void Scene::Unload() {
-    m_Registry.clear();
+    m_ComponentStorages.clear();
     m_MainCamera = Entity();
     m_SelectedEntity = Entity();
     m_Loaded = false;
     m_Modified = false;
+    m_NextEntityId = 0;
     
     FORGE_LOG_INFO("Scene unloaded");
 }
 
 Entity Scene::CreateEntity(const std::string& name) {
-    EntityId id = m_Registry.create();
-    Entity entity(id, &m_Registry);
+    EntityId id = GenerateEntityId();
+    Entity entity(id, this);
     
     // Add required components
     entity.AddComponent<TransformComponent>();
@@ -92,7 +107,11 @@ void Scene::DestroyEntity(Entity entity) {
         m_SelectedEntity = Entity();
     }
     
-    m_Registry.destroy(entity.GetId());
+    // Remove from all component storages
+    EntityId id = entity.GetId();
+    for (auto& [type, storage] : m_ComponentStorages) {
+        storage->RemoveEntity(id);
+    }
     
     FORGE_LOG_DEBUG("Entity destroyed");
 }
