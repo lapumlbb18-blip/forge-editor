@@ -1,0 +1,90 @@
+# Build directories
+build/
+bin/
+obj/
+*.o
+*.so
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# CMake artifacts
+CMakeCache.txt
+CMakeFiles/
+Makefile
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
+compile_commands.json
+CMakeUserPresets.json
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Project specific
+*.user
+*.suo
+*.local
+
+# Logs
+*.log
+logs/
+
+# Testing
+Testing/
+TestResults.xml
+
+# Android
+android/.gradle/
+android/.idea/
+android/app/.externalNativeBuild/
+android/app/build/
+android/local.properties
+android/sdk/
+android/ndk/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# vcpkg
+vcpkg_installed/
+vcpkg/
+
+# Assets generados
+assets/cache/
+assets/compiled/
+
+# Temporales
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Documentación generada
+docs/html/
+docs/generated/
+
+# Shaders compilados
+*.spv
+*.dxc
+*.pfx
+
+# Profiling
+*.profraw
+*.profdata
+coverage/
+
+# Backup
+*.bak
+*.backup

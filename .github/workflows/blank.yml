@@ -1,25 +1,42 @@
 name: Build FORGE Editor
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
 
 jobs:
   build-windows:
     runs-on: windows-latest
+    
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+      
       - name: Install CMake
-        uses: jwlawson/actions-setup-cmake@v1
+        uses: jwlawson/actions-setup-cmake@v2
         with:
           cmake-version: '3.20.0'
+      
       - name: Configure CMake (Windows)
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      
       - name: Build (Windows)
         run: cmake --build build --config Release
+      
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FORGE_Editor_Windows
+          path: build/Release/FORGE_Editor.exe
 
   build-linux:
     runs-on: ubuntu-latest
+    
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+      
       - name: Install Dependencies
         run: |
           sudo apt-get update
@@ -32,12 +49,86 @@ jobs:
             libxcursor-dev \
             libxinerama-dev \
             libwayland-dev \
-            libxkbcommon-dev
+            libxkbcommon-dev \
+            git
+      
       - name: Install CMake
-        uses: jwlawson/actions-setup-cmake@v1
+        uses: jwlawson/actions-setup-cmake@v2
         with:
           cmake-version: '3.20.0'
+      
       - name: Configure CMake (Linux)
-        run: cmake -S . -B build
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      
       - name: Build (Linux)
-        run: cmake --build build
+        run: |
+          cmake --build build -j$(nproc)
+      
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FORGE_Editor_Linux
+          path: build/FORGE_Editor
+      
+      - name: Upload Compile Commands
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile_commands
+          path: build/compile_commands.json
+
+  # build-android:
+  #   runs-on: ubuntu-latest
+  #   
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     
+  #     - name: Setup Java
+  #       uses: actions/setup-java@v4
+  #       with:
+  #         distribution: 'temurin'
+  #         java-version: '17'
+  #     
+  #     - name: Setup Android SDK
+  #       uses: android-actions/setup-android@v3
+  #       with:
+  #         api-level: '33'
+  #         ndk-version: '25.2.8790209'
+  #         build-tools-version: '34.0.0'
+  #     
+  #     - name: Setup CMake
+  #       uses: jwlawson/actions-setup-cmake@v2
+  #       with:
+  #         cmake-version: '3.20.0'
+  #     
+  #     - name: Build Android
+  #       run: |
+  #         cd android
+  #         chmod +x gradlew
+  #         ./gradlew assembleDebug
+  #     
+  #     - name: Upload Android Artifact
+  #       uses: actions/upload-artifact@v4
+  #       with:
+  #         name: FORGE_Editor_Android
+  #         path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  code-check:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Check CMake Syntax
+        run: |
+          cmake --version
+          cmake -S . -B build_check -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          if [ -f build_check/CMakeCache.txt ]; then
+            echo "CMake configuration successful!"
+            rm -rf build_check
+          else
+            echo "CMake configuration failed!"
+            exit 1
+          fi
