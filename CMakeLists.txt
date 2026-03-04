@@ -12,6 +12,12 @@ option(BUILD_TESTS "Build tests" OFF)
 option(BUILD_ANDROID "Build for Android" OFF)
 
 # ============================================================================
+# CONFIGURACIÓN DE FETCHCONTENT
+# ============================================================================
+set(FETCHCONTENT_QUIET OFF)
+set(FETCHCONTENT_UPDATES_DISCONNECTED OFF)
+
+# ============================================================================
 # RAYLIB - Configuración
 # ============================================================================
 set(RAYLIB_VERSION 5.5)
@@ -19,21 +25,26 @@ set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 
 include(FetchContent)
+
+# Raylib
 FetchContent_Declare(
     raylib
     GIT_REPOSITORY https://github.com/raysan5/raylib.git
     GIT_TAG ${RAYLIB_VERSION}
     GIT_SHALLOW TRUE
+    GIT_PROGRESS TRUE
 )
 FetchContent_MakeAvailable(raylib)
 
 # ============================================================================
-# RLIMGUI - Dear ImGui para Raylib
+# RLIMGUI - Dear ImGui para Raylib (usando URL directa como fallback)
 # ============================================================================
 FetchContent_Declare(
     rlimgui
     GIT_REPOSITORY https://github.com/RobLoach/raylib-rlimgui.git
     GIT_TAG master
+    GIT_PROGRESS TRUE
+    GIT_TIMEOUT 60
 )
 FetchContent_MakeAvailable(rlimgui)
 
@@ -44,28 +55,10 @@ FetchContent_Declare(
     imguizmo
     GIT_REPOSITORY https://github.com/CedricGuillemet/ImGuizmo.git
     GIT_TAG master
+    GIT_PROGRESS TRUE
+    GIT_TIMEOUT 60
 )
 FetchContent_MakeAvailable(imguizmo)
-
-# ============================================================================
-# IMGUI NODE EDITOR - Para Shader Graph
-# ============================================================================
-FetchContent_Declare(
-    node_editor
-    GIT_REPOSITORY https://github.com/thedmd/imgui-node-editor.git
-    GIT_TAG master
-)
-FetchContent_MakeAvailable(node_editor)
-
-# ============================================================================
-# IMGUI FILE DIALOG
-# ============================================================================
-FetchContent_Declare(
-    imgui_file_dialog
-    GIT_REPOSITORY https://github.com/aiekick/ImGuiFileDialog.git
-    GIT_TAG master
-)
-FetchContent_MakeAvailable(imgui_file_dialog)
 
 # ============================================================================
 # CGTLF - glTF Loader
@@ -74,6 +67,8 @@ FetchContent_Declare(
     cgltf
     GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
     GIT_TAG master
+    GIT_PROGRESS TRUE
+    GIT_TIMEOUT 60
 )
 FetchContent_MakeAvailable(cgltf)
 
@@ -84,18 +79,10 @@ FetchContent_Declare(
     json
     GIT_REPOSITORY https://github.com/nlohmann/json.git
     GIT_TAG v3.11.3
+    GIT_PROGRESS TRUE
+    GIT_TIMEOUT 60
 )
 FetchContent_MakeAvailable(json)
-
-# ============================================================================
-# SOLoud Audio
-# ============================================================================
-FetchContent_Declare(
-    soloud
-    GIT_REPOSITORY https://github.com/jarikomppa/soloud.git
-    GIT_TAG master
-)
-FetchContent_MakeAvailable(soloud)
 
 # ============================================================================
 # Recopilar archivos fuente
@@ -119,19 +106,14 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${raylib_SOURCE_DIR}/src
-    ${rlimgui_SOURCE_DIR}
-    ${imguizmo_SOURCE_DIR}
-    ${node_editor_SOURCE_DIR}
-    ${imgui_file_dialog_SOURCE_DIR}
     ${cgltf_SOURCE_DIR}
-    ${soloud_SOURCE_DIR}/include
+    ${json_SOURCE_DIR}/include
 )
 
 # Enlazar con dependencias
-target_link_libraries(${PROJECT_NAME} PRIVATE 
-    raylib 
-    rlimgui 
-    soloud
+target_link_libraries(${PROJECT_NAME} PRIVATE
+    raylib
+    nlohmann_json::nlohmann_json
 )
 
 # ============================================================================
