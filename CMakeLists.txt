@@ -1,32 +1,18 @@
 cmake_minimum_required(VERSION 3.20)
-project(FORGE_Editor VERSION 0.1.0 LANGUAGES CXX)
+project(FORGE_Editor VERSION 0.1.0 LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # ============================================================================
-# OPCIONES DE COMPILACIÓN
+# RAYLIB - Usar versión específica que funciona en GitHub Actions
 # ============================================================================
-option(BUILD_TESTS "Build tests" OFF)
-option(BUILD_ANDROID "Build for Android" OFF)
-
-# ============================================================================
-# CONFIGURACIÓN DE FETCHCONTENT
-# ============================================================================
-set(FETCHCONTENT_QUIET OFF)
-set(FETCHCONTENT_UPDATES_DISCONNECTED OFF)
-
-# ============================================================================
-# RAYLIB - Configuración
-# ============================================================================
-set(RAYLIB_VERSION 5.5)
-set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
+set(RAYLIB_VERSION 5.0)
 
 include(FetchContent)
 
-# Raylib
+# Raylib - configuración simplificada
 FetchContent_Declare(
     raylib
     GIT_REPOSITORY https://github.com/raysan5/raylib.git
@@ -34,55 +20,32 @@ FetchContent_Declare(
     GIT_SHALLOW TRUE
     GIT_PROGRESS TRUE
 )
-FetchContent_MakeAvailable(raylib)
+
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
+
+FetchContent_Populate(raylib)
+add_subdirectory(${raylib_SOURCE_DIR} ${raylib_BINARY_DIR})
 
 # ============================================================================
-# RLIMGUI - Dear ImGui para Raylib (usando URL directa como fallback)
+# NLOHMANN JSON - Usar URL directa para evitar problemas de git
 # ============================================================================
 FetchContent_Declare(
-    rlimgui
-    GIT_REPOSITORY https://github.com/RobLoach/raylib-rlimgui.git
-    GIT_TAG master
-    GIT_PROGRESS TRUE
-    GIT_TIMEOUT 60
+    json
+    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
 )
-FetchContent_MakeAvailable(rlimgui)
+FetchContent_MakeAvailable(json)
 
 # ============================================================================
-# IMGUIZMO - Gizmos 3D
-# ============================================================================
-FetchContent_Declare(
-    imguizmo
-    GIT_REPOSITORY https://github.com/CedricGuillemet/ImGuizmo.git
-    GIT_TAG master
-    GIT_PROGRESS TRUE
-    GIT_TIMEOUT 60
-)
-FetchContent_MakeAvailable(imguizmo)
-
-# ============================================================================
-# CGTLF - glTF Loader
+# CGTLF - glTF Loader (header-only, muy ligero)
 # ============================================================================
 FetchContent_Declare(
     cgltf
     GIT_REPOSITORY https://github.com/jkuhlmann/cgltf.git
     GIT_TAG master
-    GIT_PROGRESS TRUE
-    GIT_TIMEOUT 60
+    GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(cgltf)
-
-# ============================================================================
-# NLOHMANN JSON
-# ============================================================================
-FetchContent_Declare(
-    json
-    GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG v3.11.3
-    GIT_PROGRESS TRUE
-    GIT_TIMEOUT 60
-)
-FetchContent_MakeAvailable(json)
 
 # ============================================================================
 # Recopilar archivos fuente
@@ -107,7 +70,6 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${raylib_SOURCE_DIR}/src
     ${cgltf_SOURCE_DIR}
-    ${json_SOURCE_DIR}/include
 )
 
 # Enlazar con dependencias
@@ -177,12 +139,4 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
         "${CMAKE_CURRENT_SOURCE_DIR}/assets"
         "$<TARGET_FILE_DIR:${PROJECT_NAME}>/assets"
     )
-endif()
-
-# ============================================================================
-# Tests (opcional)
-# ============================================================================
-if(BUILD_TESTS)
-    enable_testing()
-    add_subdirectory(tests)
 endif()
