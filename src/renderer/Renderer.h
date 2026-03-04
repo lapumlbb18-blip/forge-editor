@@ -31,9 +31,9 @@ public:
     
     // Draw functions
     void DrawLine(const Vector3& start, const Vector3& end, const Color& color);
-    void DrawGrid(int slices, float spacing);
-    void DrawCube(const Vector3& position, const Vector3& size, const Color& color);
-    void DrawSphere(const Vector3& position, float radius, const Color& color);
+    void DrawForgeGrid(int slices, float spacing);
+    void DrawForgeCube(const Vector3& position, const Vector3& size, const Color& color);
+    void DrawForgeSphere(const Vector3& position, float radius, const Color& color);
     
     // Camera
     void SetCamera(const Camera3D& camera);

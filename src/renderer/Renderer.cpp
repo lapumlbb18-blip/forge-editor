@@ -60,18 +60,18 @@ void Renderer::DrawLine(const Vector3& start, const Vector3& end, const Color& c
     m_DrawCalls++;
 }
 
-void Renderer::DrawGrid(int slices, float spacing) {
-    DrawGrid(slices, spacing);
+void Renderer::DrawForgeGrid(int slices, float spacing) {
+    ::DrawGrid(slices, spacing);
     m_DrawCalls++;
 }
 
-void Renderer::DrawCube(const Vector3& position, const Vector3& size, const Color& color) {
-    DrawCube(position, size, color);
+void Renderer::DrawForgeCube(const Vector3& position, const Vector3& size, const Color& color) {
+    ::DrawCubeV(position, size, color);
     m_DrawCalls++;
 }
 
-void Renderer::DrawSphere(const Vector3& position, float radius, const Color& color) {
-    DrawSphere(position, radius, 16, 16, color);
+void Renderer::DrawForgeSphere(const Vector3& position, float radius, const Color& color) {
+    ::DrawSphere(position, radius, 16, 16, color);
     m_DrawCalls++;
 }
 

@@ -9,34 +9,49 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Install CMake
         uses: jwlawson/actions-setup-cmake@v2
         with:
           cmake-version: '3.20.0'
-      
-      - name: Configure CMake (Windows)
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            mingw-w64-clang-x86_64-toolchain
+            mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-ninja
+
+      - name: Configure CMake (Windows - MSYS2)
+        shell: msys2 {0}
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-      
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++
+
       - name: Build (Windows)
+        shell: msys2 {0}
         run: cmake --build build --config Release
-      
+
       - name: Upload Windows Artifact
         uses: actions/upload-artifact@v4
         with:
           name: FORGE_Editor_Windows
-          path: build/Release/FORGE_Editor.exe
+          path: build/FORGE_Editor.exe
 
   build-linux:
     runs-on: ubuntu-latest
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Install Dependencies
         run: |
           sudo apt-get update
@@ -55,29 +70,33 @@ jobs:
             libxkbcommon-dev \
             git \
             cmake \
-            pkg-config
-      
+            pkg-config \
+            ninja-build
+
       - name: Install CMake
         uses: jwlawson/actions-setup-cmake@v2
         with:
           cmake-version: '3.20.0'
-      
+
       - name: Configure CMake (Linux)
         run: |
           cmake -S . -B build \
+            -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-      
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_C_COMPILER=gcc \
+            -DCMAKE_CXX_COMPILER=g++
+
       - name: Build (Linux)
         run: |
           cmake --build build -j$(nproc)
-      
+
       - name: Upload Linux Artifact
         uses: actions/upload-artifact@v4
         with:
           name: FORGE_Editor_Linux
           path: build/FORGE_Editor
-      
+
       - name: Upload Compile Commands
         uses: actions/upload-artifact@v4
         with:
