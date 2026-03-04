@@ -44,13 +44,18 @@ jobs:
             build-essential \
             libgl1-mesa-dev \
             libx11-dev \
+            libx11-xcb-dev \
             libxrandr-dev \
             libxi-dev \
             libxcursor-dev \
             libxinerama-dev \
+            libxfixes-dev \
+            libxext-dev \
             libwayland-dev \
             libxkbcommon-dev \
-            git
+            git \
+            cmake \
+            pkg-config
       
       - name: Install CMake
         uses: jwlawson/actions-setup-cmake@v2
