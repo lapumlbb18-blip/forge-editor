@@ -1,0 +1,2000 @@
+
+╔══════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                          ║
+║   ███████╗ ██████╗ ██████╗  ██████╗ ███████╗                                            ║
+║   ██╔════╝██╔═══██╗██╔══██╗██╔════╝ ██╔════╝                                            ║
+║   █████╗  ██║   ██║██████╔╝██║  ███╗█████╗                                              ║
+║   ██╔══╝  ██║   ██║██╔══██╗██║   ██║██╔══╝                                              ║
+║   ██║     ╚██████╔╝██║  ██║╚██████╔╝███████╗                                            ║
+║   ╚═╝      ╚═════╝ ╚═╝  ╚═╝ ╚═════╝ ╚══════╝                                           ║
+║                                                                                          ║
+║   RAYLIB ASSET EDITOR  —  COMPLETE ARCHITECTURE & IMPLEMENTATION SPEC                   ║
+║   Version 1.0.0-alpha  |  Target: Windows / Linux / Android                             ║
+║   Renderer: GPU-accelerated (OpenGL ES3 / Vulkan backend via rlgl)                      ║
+║                                                                                          ║
+╚══════════════════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ÍNDICE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ 01. FILOSOFÍA DEL PROYECTO
+ 02. STACK TECNOLÓGICO COMPLETO
+ 03. ESTRUCTURA DE DIRECTORIOS
+ 04. SISTEMA DE RENDERIZADO (GPU-FIRST)
+ 05. VIEWPORT CENTRAL — SISTEMA COMPLETO
+ 06. PANEL IZQUIERDO — SCENE HIERARCHY + ASSET BROWSER
+ 07. PANEL DERECHO — INSPECTOR COMPLETO
+ 08. SISTEMA DE MATERIALES PBR
+ 09. SHADER GRAPH — NODE EDITOR
+ 10. TIMELINE & ANIMATION SYSTEM
+ 11. SISTEMA DE CÁMARA
+ 12. SISTEMA DE ILUMINACIÓN
+ 13. SISTEMA DE FÍSICA (JOLT)
+ 14. SISTEMA DE SCRIPTING (LUA)
+ 15. SISTEMA DE ASSETS — PIPELINE COMPLETO
+ 16. SISTEMA DE UNDO/REDO
+ 17. SISTEMA DE PLUGINS
+ 18. SISTEMA DE PROYECTO / SERIALIZACIÓN
+ 19. BACKEND DE PLATAFORMAS
+ 20. COMPILACIÓN & BUILD SYSTEM
+ 21. ESTRUCTURA DE ARCHIVOS FUENTE COMPLETA
+ 22. ENTIDADES & COMPONENTES (ECS)
+ 23. SISTEMA DE AUDIO
+ 24. EXPORTACIÓN DE ASSETS
+ 25. ROADMAP DE IMPLEMENTACIÓN
+ 26. DEAR IMGUI — UI ARCHITECTURE COMPLETA
+ 27. CONFIGURACIÓN DE VENTANAS & DOCKING
+ 28. CONSIDERACIONES ANDROID
+ 29. ANTI-LLVMPIPE — GPU FORCE FLAGS
+ 30. GLOSARIO TÉCNICO
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+01. FILOSOFÍA DEL PROYECTO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  FORGE es un editor de assets y escenas 3D/2D diseñado sobre Raylib como motor de
+  renderizado, con Dear ImGui como framework de UI, orientado a desarrolladores de
+  juegos indie y studios pequeños que necesitan una herramienta potente, liviana y
+  portable.
+
+  PRINCIPIOS FUNDACIONALES:
+  ─────────────────────────
+  [1] GPU-FIRST sin excepciones. Todo pasa por la GPU. Zero CPU rendering fallback.
+      Si no hay GPU compatible, el editor informa y cierra limpiamente.
+
+  [2] RAYLIB ES LA BASE, no el techo. Usamos rlgl para bajar al nivel de OpenGL ES3
+      directamente cuando Raylib no expone lo que necesitamos. El editor demuestra
+      lo que Raylib puede hacer con experiencia.
+
+  [3] MODULARIDAD EXTREMA. Cada sistema es un módulo independiente con interfaz
+      limpia. Puedes reemplazar el backend de física sin tocar el renderer.
+
+  [4] PORTABILIDAD REAL. Un solo codebase compila en Windows (MSVC/MinGW), Linux
+      (GCC/Clang) y Android (NDK + Gradle). No hay código platform-specific fuera
+      de los módulos de plataforma.
+
+  [5] DEAR IMGUI NO ES GENÉRICO. Usamos ImGui con el backend personalizado de
+      Raylib (rlImGui) más un tema visual completamente custom: neon green/purple,
+      paneles semi-transparentes con blur, tipografía editorial con FreeType.
+
+  [6] ECS LIGERO. No usamos un ECS pesado como EnTT (aunque está disponible como
+      opción). Implementamos nuestro propio ECS simple de 3 arrays (entities,
+      components, systems) que es más fácil de depurar y suficientemente rápido
+      para un editor.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+02. STACK TECNOLÓGICO COMPLETO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  CORE ENGINE
+  ───────────
+  Raylib 5.5.0-dev         — Ventana, input, audio base, OpenGL context, textures,
+                             meshes, modelos, shaders, cámara, timing
+                             https://github.com/raysan5/raylib
+
+  rlgl.h (incluido Raylib)  — Abstracción directa sobre OpenGL ES2/ES3/OpenGL 4.3
+                             Permite draw calls manuales, VAO/VBO directo,
+                             framebuffers personalizados, uniform buffers
+
+  DEAR IMGUI (UI)
+  ───────────────
+  Dear ImGui v1.91.x       — Framework de UI inmediata para todas las ventanas,
+  (docking branch)           paneles, inspectores, property editors, modales
+                             https://github.com/ocornut/imgui (docking branch)
+
+  rlImGui                  — Backend de ImGui para Raylib. Conecta ImGui con el
+                             contexto OpenGL de Raylib sin conflictos
+                             https://github.com/raylib-extras/rlImGui
+
+  ImGuizmo                 — Gizmos 3D (translate/rotate/scale) integrados en
+                             el viewport, compatibles con Dear ImGui
+                             https://github.com/CedricGuillemet/ImGuizmo
+
+  ImGuiFileDialog          — Diálogos de apertura/guardado de archivos cross-platform
+                             https://github.com/aiekick/ImGuiFileDialog
+
+  ImGui Node Editor        — Sistema de nodos para el Shader Graph visual
+  (ax::NodeEditor)           https://github.com/thedmd/imgui-node-editor
+
+  imnodes                  — Alternativa más ligera para el shader graph
+                             https://github.com/Nelarius/imnodes
+
+  FÍSICA
+  ──────
+  Jolt Physics 4.x         — Física 3D de alto rendimiento, multi-thread,
+                             con soporte para rigid bodies, constraints, caracteres,
+                             vehículos, ray casts, shape casts
+                             https://github.com/jrouwe/JoltPhysics
+                             NOTA: Usar Jolt en modo multi-threaded con
+                             JobSystemThreadPool para máximo rendimiento
+
+  Box2D 3.x                — Física 2D para el modo editor 2D
+                             https://github.com/erincatto/box2d
+
+  SCRIPTING
+  ─────────
+  LuaJIT 2.1               — Scripting de usuario para lógica de juego, herramientas
+                             custom, automaciones dentro del editor. JIT es 10-40x
+                             más rápido que Lua 5.4 estándar
+                             https://luajit.org/
+
+  sol3                     — Binding de C++ <-> Lua idiomático y seguro en tipos
+                             https://github.com/ThePhD/sol2
+
+  AUDIO AVANZADO
+  ──────────────
+  SoLoud                   — Audio engine más potente que el built-in de Raylib.
+                             Soporta 3D positional audio, efectos en cadena,
+                             reverb, chorus, distortion, bus mixing
+                             https://solhsa.com/soloud/
+
+  CARGA DE ASSETS
+  ───────────────
+  cgltf                    — Parser de glTF 2.0 / GLB single-header, más robusto
+                             que el built-in de Raylib para escenas complejas
+                             https://github.com/jkuhlmann/cgltf
+
+  stb_image (incluido)     — Carga de texturas PNG/JPG/TGA/BMP/HDR
+
+  tinyobjloader-c          — Importación de archivos .OBJ
+                             https://github.com/syoyo/tinyobjloader-c
+
+  tinyddsloader            — Carga de texturas DDS comprimidas (BC1-BC7)
+                             crítico para VRAM efficiency en GPU
+                             https://github.com/benikabocha/tinyddsloader
+
+  meshoptimizer            — Optimización de meshes: vertex cache, overdraw,
+                             vertex fetch, LOD generation automático
+                             https://github.com/zeux/meshoptimizer
+
+  SERIALIZACIÓN
+  ─────────────
+  nlohmann/json            — Serialización de proyecto, escenas, prefabs
+                             en JSON legible por humanos
+                             https://github.com/nlohmann/json
+
+  MessagePack (msgpack-c)  — Serialización binaria para assets compilados
+                             10-20x más rápido que JSON para runtime
+
+  MATEMÁTICAS
+  ───────────
+  raymath.h (incluido)     — Vec2, Vec3, Vec4, Matrix, Quaternion — base
+  GLM (opcional)           — Para operaciones matriciales más complejas
+                             https://github.com/g-truc/glm
+
+  UTILIDADES
+  ──────────
+  efsw                     — File watcher cross-platform: detecta cambios en
+                             assets en disco y hot-reload automático
+                             https://github.com/SpartanJ/efsw
+
+  thread-pool              — Pool de hilos para tareas de background:
+                             compilación de shaders, importación de assets,
+                             generación de thumbnails
+                             https://github.com/bshoshany/thread-pool
+
+  portable-file-dialogs    — Diálogos nativos del OS (alternativa a ImGuiFileDialog)
+                             https://github.com/samhocevar/portable-file-dialogs
+
+  xxHash                   — Hashing ultra-rápido para el sistema de caché de assets
+                             https://github.com/Cyan4973/xxHash
+
+  COMPILACIÓN & BUILD
+  ───────────────────
+  CMake 3.28+              — Build system principal
+  Ninja                    — Backend de compilación rápido
+  vcpkg / CPM.cmake        — Gestión de dependencias
+
+  ANDROID ESPECÍFICO
+  ──────────────────
+  Android NDK r26+         — Compilación de C++ para Android
+  Gradle 8.x               — Sistema de build Android
+  android-native-app-glue  — Puente entre Java/Kotlin y C++ nativo
+  EGL                      — Gestión del contexto OpenGL ES en Android
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+03. ESTRUCTURA DE DIRECTORIOS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  forge/
+  ├── CMakeLists.txt                   ← Root CMake
+  ├── CMakePresets.json                ← Presets: debug/release/android/linux/win
+  ├── vcpkg.json                       ← Dependencias vcpkg
+  ├── .editorconfig
+  ├── README.md
+  │
+  ├── cmake/
+  │   ├── ForgeAndroid.cmake           ← Configuración NDK
+  │   ├── ForgeLinux.cmake
+  │   ├── ForgeWindows.cmake
+  │   └── Dependencies.cmake          ← FetchContent / vcpkg integration
+  │
+  ├── src/
+  │   ├── main.cpp                     ← Entry point - inicializa todo
+  │   │
+  │   ├── core/
+  │   │   ├── App.hpp / App.cpp        ← Loop principal, init, shutdown
+  │   │   ├── Window.hpp / Window.cpp  ← Ventana + contexto GL
+  │   │   ├── Time.hpp / Time.cpp      ← Delta time, frame counter
+  │   │   ├── Log.hpp / Log.cpp        ← Sistema de logging con niveles
+  │   │   ├── Assert.hpp               ← Asserts con mensajes útiles
+  │   │   ├── Memory.hpp               ← Allocators custom (arena, pool)
+  │   │   ├── Platform.hpp             ← Detección de plataforma
+  │   │   └── ThreadPool.hpp/.cpp      ← Background task system
+  │   │
+  │   ├── renderer/
+  │   │   ├── Renderer.hpp / .cpp      ← Fachada del renderer
+  │   │   ├── RenderTarget.hpp / .cpp  ← Framebuffers / RenderTexture
+  │   │   ├── GBuffer.hpp / .cpp       ← G-Buffer para deferred rendering
+  │   │   ├── PostProcess.hpp / .cpp   ← Bloom, SSAO, tone mapping, FXAA
+  │   │   ├── MeshRenderer.hpp / .cpp  ← Draw calls de meshes con instancing
+  │   │   ├── DebugDraw.hpp / .cpp     ← Lines, AABB, frustums para debug
+  │   │   ├── Grid.hpp / .cpp          ← Grid infinito del viewport
+  │   │   ├── Skybox.hpp / .cpp        ← HDRI skybox / procedural sky
+  │   │   ├── Outline.hpp / .cpp       ← Outline de objetos seleccionados
+  │   │   ├── ShaderLibrary.hpp / .cpp ← Cache y hot-reload de shaders
+  │   │   ├── GPUProfiler.hpp / .cpp   ← Timer queries OpenGL
+  │   │   └── shaders/
+  │   │       ├── pbr.vert / pbr.frag
+  │   │       ├── toon.vert / toon.frag
+  │   │       ├── outline.vert / outline.frag
+  │   │       ├── grid_infinite.vert / grid_infinite.frag
+  │   │       ├── skybox.vert / skybox.frag
+  │   │       ├── bloom.frag
+  │   │       ├── ssao.frag
+  │   │       ├── fxaa.frag
+  │   │       ├── tonemap.frag
+  │   │       ├── shadow_depth.vert / shadow_depth.frag
+  │   │       ├── wireframe.geom                  ← Geometry shader wireframe
+  │   │       ├── particle.vert / particle.frag
+  │   │       └── hologram.vert / hologram.frag
+  │   │
+  │   ├── scene/
+  │   │   ├── Scene.hpp / .cpp         ← Contenedor de entidades
+  │   │   ├── Entity.hpp               ← Handle de entidad (ID + generation)
+  │   │   ├── Components.hpp           ← Todos los componentes en un archivo
+  │   │   ├── ComponentRegistry.hpp    ← Registry de tipos de componentes
+  │   │   ├── SceneSerializer.hpp/.cpp ← JSON save/load de escenas
+  │   │   ├── SceneGraph.hpp / .cpp    ← Árbol parent/child con transforms
+  │   │   ├── Prefab.hpp / .cpp        ← Prefabs / instanciación
+  │   │   └── systems/
+  │   │       ├── TransformSystem.cpp  ← Actualiza matrices globales
+  │   │       ├── RenderSystem.cpp     ← Cull + enqueue draw calls
+  │   │       ├── LightSystem.cpp      ← Gestión de luces
+  │   │       ├── PhysicsSystem.cpp    ← Jolt integration
+  │   │       ├── AudioSystem.cpp      ← SoLoud integration
+  │   │       ├── ScriptSystem.cpp     ← Lua script update
+  │   │       └── ParticleSystem.cpp   ← GPU particles
+  │   │
+  │   ├── asset/
+  │   │   ├── AssetManager.hpp / .cpp  ← Registry + cache + hot-reload
+  │   │   ├── AssetHandle.hpp          ← Handle tipado (AssetHandle<Mesh>)
+  │   │   ├── AssetImporter.hpp / .cpp ← Pipeline de importación
+  │   │   ├── TextureImporter.cpp      ← PNG/JPG/HDR/DDS → GPU texture
+  │   │   ├── MeshImporter.cpp         ← OBJ/GLTF → optimized mesh
+  │   │   ├── AudioImporter.cpp        ← WAV/OGG/MP3 → audio buffer
+  │   │   ├── ShaderImporter.cpp       ← GLSL compile + cache
+  │   │   ├── MaterialImporter.cpp     ← .mat JSON → Material
+  │   │   ├── AssetWatcher.cpp         ← efsw hot-reload
+  │   │   ├── AssetDatabase.hpp / .cpp ← UUID → path mapping, meta files
+  │   │   ├── ThumbnailCache.hpp/.cpp  ← Genera thumbnails en background
+  │   │   └── formats/
+  │   │       ├── ForgeScene.hpp       ← .fge scene format spec
+  │   │       ├── ForgeMesh.hpp        ← .fmesh binary format spec
+  │   │       └── ForgeMaterial.hpp    ← .fmat JSON format spec
+  │   │
+  │   ├── ui/
+  │   │   ├── UIManager.hpp / .cpp     ← Init ImGui + theme + docking
+  │   │   ├── Theme.hpp / .cpp         ← Neon green/purple ImGui theme
+  │   │   ├── Fonts.hpp / .cpp         ← FreeType font loading
+  │   │   ├── Icons.hpp                ← Iconos mid-poly como ImDrawList shapes
+  │   │   │
+  │   │   ├── panels/
+  │   │   │   ├── PanelBase.hpp        ← Clase base de todos los paneles
+  │   │   │   ├── ViewportPanel.hpp/.cpp
+  │   │   │   ├── SceneHierarchyPanel.hpp/.cpp
+  │   │   │   ├── InspectorPanel.hpp/.cpp
+  │   │   │   ├── AssetBrowserPanel.hpp/.cpp
+  │   │   │   ├── ShaderGraphPanel.hpp/.cpp
+  │   │   │   ├── TimelinePanel.hpp/.cpp
+  │   │   │   ├── ConsolePanel.hpp/.cpp
+  │   │   │   ├── PropertiesPanel.hpp/.cpp
+  │   │   │   ├── MaterialEditorPanel.hpp/.cpp
+  │   │   │   ├── TextureViewerPanel.hpp/.cpp
+  │   │   │   ├── AudioMixerPanel.hpp/.cpp
+  │   │   │   ├── PhysicsDebugPanel.hpp/.cpp
+  │   │   │   ├── ProfilerPanel.hpp/.cpp
+  │   │   │   ├── LuaConsolePanel.hpp/.cpp
+  │   │   │   └── SettingsPanel.hpp/.cpp
+  │   │   │
+  │   │   ├── widgets/
+  │   │   │   ├── Vec3Widget.hpp       ← XYZ input con colores RGB
+  │   │   │   ├── ColorWidget.hpp      ← Color picker HDR
+  │   │   │   ├── SliderWidget.hpp     ← Sliders con estilo FORGE
+  │   │   │   ├── AssetDropTarget.hpp  ← Drag & drop de assets
+  │   │   │   ├── TexturePreview.hpp   ← Thumbnail inline de texturas
+  │   │   │   ├── CurveEditor.hpp      ← Editor de curvas de animación
+  │   │   │   ├── GradientEditor.hpp   ← Editor de gradientes
+  │   │   │   └── SearchBar.hpp        ← Búsqueda fuzzy inline
+  │   │   │
+  │   │   └── gizmo/
+  │   │       ├── TranslateGizmo.hpp   ← Flechas de traslación via ImGuizmo
+  │   │       ├── RotateGizmo.hpp      ← Anillos de rotación
+  │   │       ├── ScaleGizmo.hpp       ← Cubos de escala
+  │   │       └── GizmoSystem.hpp/.cpp ← Coordinador de gizmos
+  │   │
+  │   ├── material/
+  │   │   ├── Material.hpp / .cpp      ← Material base con propiedades PBR
+  │   │   ├── MaterialInstance.hpp     ← Instancia con overrides
+  │   │   ├── PBRMaterial.hpp/.cpp     ← PBR metallic/roughness completo
+  │   │   ├── ToonMaterial.hpp/.cpp    ← Toon shading con outlines
+  │   │   ├── UnlitMaterial.hpp/.cpp   ← Sin iluminación
+  │   │   ├── HologramMaterial.hpp     ← Hologram FX
+  │   │   └── MaterialLibrary.hpp/.cpp ← Catálogo de materiales del proyecto
+  │   │
+  │   ├── lighting/
+  │   │   ├── Light.hpp                ← Tipos: Directional/Point/Spot/Area
+  │   │   ├── LightManager.hpp/.cpp    ← UBO con array de luces para shaders
+  │   │   ├── ShadowMap.hpp/.cpp       ← Shadow mapping básico (PCF)
+  │   │   ├── IBL.hpp/.cpp             ← Image-Based Lighting (cubemap + SH)
+  │   │   └── LightProbe.hpp/.cpp      ← Probes de reflección locales
+  │   │
+  │   ├── animation/
+  │   │   ├── Animator.hpp/.cpp        ← Controlador de animaciones
+  │   │   ├── AnimationClip.hpp        ← Datos de clip (keyframes, curves)
+  │   │   ├── AnimationBlend.hpp       ← Blend tree simple (1D/2D)
+  │   │   ├── Skeleton.hpp             ← Jerarquía de huesos
+  │   │   ├── SkinningSystem.hpp/.cpp  ← Skinning en CPU/GPU
+  │   │   └── AnimationStateMachine.hpp ← FSM de estados de animación
+  │   │
+  │   ├── physics/
+  │   │   ├── PhysicsWorld.hpp/.cpp    ← Wrapper de Jolt PhysicsSystem
+  │   │   ├── RigidBody.hpp/.cpp       ← Rigid body component
+  │   │   ├── Collider.hpp             ← Shapes: Box/Sphere/Capsule/Mesh/Convex
+  │   │   ├── CharacterController.hpp  ← Character controller de Jolt
+  │   │   ├── PhysicsMaterial.hpp      ← Friction, restitution
+  │   │   ├── Raycaster.hpp/.cpp       ← Ray/shape casts
+  │   │   └── PhysicsDebugRenderer.hpp ← Visualización de colisiones
+  │   │
+  │   ├── audio/
+  │   │   ├── AudioEngine.hpp/.cpp     ← SoLoud backend
+  │   │   ├── AudioSource.hpp/.cpp     ← Componente source 3D
+  │   │   ├── AudioListener.hpp        ← Listener (generalmente la cámara)
+  │   │   ├── AudioEffect.hpp          ← Reverb/Chorus/EQ/Distortion
+  │   │   └── AudioMixer.hpp/.cpp      ← Bus mixer con sends
+  │   │
+  │   ├── scripting/
+  │   │   ├── LuaEngine.hpp/.cpp       ← LuaJIT + sol3 init
+  │   │   ├── LuaBindings.hpp/.cpp     ← Bindings de toda la API
+  │   │   ├── LuaScript.hpp            ← Componente script
+  │   │   ├── LuaConsole.hpp/.cpp      ← REPL en el editor
+  │   │   └── ScriptAPI.lua            ← API documentada para usuarios
+  │   │
+  │   ├── project/
+  │   │   ├── Project.hpp/.cpp         ← Configuración del proyecto
+  │   │   ├── ProjectSerializer.hpp    ← Save/load .forge project file
+  │   │   ├── BuildSystem.hpp/.cpp     ← Compila el proyecto para target
+  │   │   └── TemplateManager.hpp      ← Templates de proyecto
+  │   │
+  │   └── platform/
+  │       ├── PlatformDetect.hpp       ← Macros FORGE_WINDOWS/LINUX/ANDROID
+  │       ├── windows/
+  │       │   ├── WindowsWindow.cpp    ← Raylib window creation
+  │       │   └── WindowsGPU.cpp       ← Force discrete GPU (NV/AMD)
+  │       ├── linux/
+  │       │   ├── LinuxWindow.cpp
+  │       │   └── LinuxGPU.cpp         ← DRM/Mesa GPU selection
+  │       └── android/
+  │           ├── AndroidMain.cpp      ← android_main entry
+  │           ├── AndroidAssets.cpp    ← AAssetManager bridge
+  │           └── AndroidGPU.cpp       ← EGL context config
+  │
+  ├── assets/
+  │   ├── fonts/
+  │   │   ├── Rajdhani-Bold.ttf        ← UI display
+  │   │   ├── JetBrainsMono-Regular.ttf ← Code + data
+  │   │   └── Syncopate-Bold.ttf       ← Logo/titles
+  │   ├── icons/
+  │   │   └── forge_icons.hpp          ← Iconos como ImDrawList paths inline
+  │   ├── shaders/                     ← (mismo contenido que src/renderer/shaders)
+  │   ├── themes/
+  │   │   └── forge_dark.json          ← Theme exportable/importable
+  │   └── templates/
+  │       ├── empty_scene.fge
+  │       ├── 3d_platformer.fge
+  │       └── 2d_side_scroller.fge
+  │
+  ├── tests/
+  │   ├── CMakeLists.txt
+  │   ├── test_ecs.cpp
+  │   ├── test_asset_pipeline.cpp
+  │   ├── test_serialization.cpp
+  │   └── test_renderer.cpp
+  │
+  └── android/
+      ├── app/
+      │   ├── build.gradle
+      │   ├── src/main/
+      │   │   ├── AndroidManifest.xml
+      │   │   ├── java/com/forge/editor/
+      │   │   │   └── ForgeActivity.java
+      │   │   └── cpp/
+      │   │       └── CMakeLists.txt   ← Android-specific CMake
+      └── build.gradle
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+04. SISTEMA DE RENDERIZADO (GPU-FIRST)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  PIPELINE DE RENDERIZADO DEL VIEWPORT
+  ──────────────────────────────────────
+  Cada frame del viewport sigue este orden exacto:
+
+  Frame N:
+  ┌─────────────────────────────────────────────────────────────────┐
+  │  [1] GPU Timer Begin                                            │
+  │                                                                 │
+  │  [2] SHADOW PASS (si hay luces con sombra activas)              │
+  │      BindFBO(shadowFBO)                                         │
+  │      RenderDepthOnly(shadowCasters)                             │
+  │      UnbindFBO()                                                │
+  │                                                                 │
+  │  [3] GBUFFER PASS (Deferred)                                    │
+  │      BindFBO(gBuffer)                                           │
+  │      - Attachment 0: Albedo + Metallic  (RGBA16F)               │
+  │      - Attachment 1: Normal + Roughness (RGBA16F)               │
+  │      - Attachment 2: Emission + AO      (RGBA16F)               │
+  │      - Depth: Depth24Stencil8                                   │
+  │      ForEach(opaque_objects):                                   │
+  │          FrustumCull → DrawMesh(pbrGBufferShader)               │
+  │      UnbindFBO()                                                │
+  │                                                                 │
+  │  [4] SSAO PASS (opcional)                                       │
+  │      BindFBO(ssaoFBO)                                           │
+  │      DrawFullscreen(ssaoShader, gBuffer.depth, gBuffer.normal)  │
+  │      SSAO Blur 4x4                                              │
+  │      UnbindFBO()                                                │
+  │                                                                 │
+  │  [5] LIGHTING PASS (Deferred Lighting)                          │
+  │      BindFBO(hdrFBO)     ← RGBA16F para HDR                     │
+  │      DrawFullscreen(deferredLightingShader):                    │
+  │          - GBuffer textures                                     │
+  │          - Shadow maps                                          │
+  │          - IBL (diffuse irradiance + specular prefilter + BRDF) │
+  │          - SSAO texture                                         │
+  │          - Light UBO (max 256 luces)                            │
+  │      UnbindFBO()                                                │
+  │                                                                 │
+  │  [6] FORWARD PASS (transparentes, VFX, partículas)              │
+  │      BindFBO(hdrFBO) con blending                               │
+  │      Sort(transparent_objects, back_to_front)                   │
+  │      Draw(particles)                                            │
+  │      Draw(transparent_meshes)                                   │
+  │      Draw(debug_primitives)                                     │
+  │      Draw(infinite_grid) ← grid shader con fade                 │
+  │      UnbindFBO()                                                │
+  │                                                                 │
+  │  [7] OUTLINE PASS (objeto seleccionado)                         │
+  │      Stencil mask del objeto seleccionado                       │
+  │      Draw outline dilatado con neon green                       │
+  │                                                                 │
+  │  [8] POST-PROCESSING PASS                                       │
+  │      Bloom: Downsample 6 mips → upsample + threshold            │
+  │      Tone Mapping: ACES filmic curve                            │
+  │      Color Grading: LUT 3D 32x32x32                             │
+  │      FXAA: Fast approximate anti-aliasing                       │
+  │      Chromatic Aberration (sutil)                               │
+  │      Film Grain (1% opacity)                                    │
+  │                                                                 │
+  │  [9] BLIT TO SCREEN                                             │
+  │      Blit hdrFBO → viewport ImGui image                         │
+  │                                                                 │
+  │  [10] IMGUI OVERLAY PASS                                        │
+  │       Dear ImGui render (sobre el viewport)                     │
+  │       - Gizmos (ImGuizmo)                                       │
+  │       - Stats overlay                                           │
+  │       - Selection box                                           │
+  │                                                                 │
+  │  [11] GPU Timer End → ProfilerPanel                             │
+  └─────────────────────────────────────────────────────────────────┘
+
+  RENDER TARGET SIZES:
+  ────────────────────
+  GBuffer FBO:     viewport_width x viewport_height  — RGBA16F x3 + Depth24
+  Shadow FBO:      2048x2048 (directional), 512x512 per face (point)
+  SSAO FBO:        viewport/2 x viewport/2           — R8
+  HDR FBO:         viewport_width x viewport_height  — RGBA16F
+  Bloom MIP FBO:   6 downsamples desde viewport/2    — RGBA16F
+
+  OPENGL ES3 vs ES2 DIFERENCIAS:
+  ───────────────────────────────
+  ES3 MODE (recomendado):
+  - Multiple Render Targets (MRT) → GBuffer completo
+  - RGBA16F framebuffers → HDR rendering
+  - VAOs → reducir CPU overhead de draw calls
+  - UBOs (Uniform Buffer Objects) → compartir datos entre shaders
+  - Instanced rendering (drawElementsInstanced)
+  - Transform Feedback → GPU particles
+  - Geometry shaders (ES3.2)
+
+  ES2 FALLBACK MODE:
+  - Single render target → forward rendering simplificado
+  - No RGBA16F → LDR con pseudo-HDR en shader
+  - No VAOs → bind manual cada frame
+  - Uniforms individuales en lugar de UBOs
+  - No instancing → multi-draw manual
+  - Automáticamente seleccionado en hardware muy antiguo
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+05. VIEWPORT CENTRAL — SISTEMA COMPLETO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  TABS DEL VIEWPORT (cada uno es una sub-ventana ImGui dockable)
+  ──────────────────────────────────────────────────────────────
+
+  [3D VIEW]
+  - Viewport 3D completo con pipeline deferred descrito arriba
+  - Modos de shading:
+    * Rendered        → PBR completo con post-processing
+    * Solid           → Lambert difuso sin texturas, con AO baked
+    * Wireframe       → Solo aristas (geometry shader)
+    * Wireframe+Solid → Overlay de malla sobre solid
+    * UV Preview      → Textura de UV checker sobre el mesh
+    * Normal Map      → Visualización de normales como colores
+    * Vertex Colors   → Colores por vértice
+    * LOD Debug       → Colores por nivel de LOD
+  - Projection: Perspective / Orthographic (Top/Front/Right/custom)
+  - Overlays:
+    * Infinite grid (fades at distance, X=red Z=blue Y=green)
+    * Axis indicator (gizmo en esquina)
+    * Camera info overlay (position, FOV, near/far)
+    * Stats: verts, tris, draw calls, VRAM
+    * Bone overlay (cuando hay skeleton seleccionado)
+    * Light cones/spheres de debug
+    * Physics collider wireframes
+    * Nav mesh visualization
+  - Controles:
+    * MMB drag → orbit
+    * Shift+MMB → pan
+    * Scroll → zoom
+    * Alt+MMB → zoom alternativo
+    * Numpad 1/3/7 → front/right/top ortho
+    * Numpad 5 → toggle persp/ortho
+    * F → frame selected object
+    * Shift+F → frame all
+    * G/R/S → activar translate/rotate/scale gizmo
+    * X/Y/Z después de G/R/S → lock a eje
+    * Click → select object
+    * Ctrl+Click → add to selection
+    * Box select (drag en vacío)
+  - Selection:
+    * Outline neon green del objeto seleccionado
+    * AABB wireframe
+    * Pivot point con punto brillante
+    * Multi-select con Ctrl
+
+  [UV EDIT]
+  - Vista 2D de UVs del mesh seleccionado
+  - Renderiza la textura de fondo (diffuse/normal/etc)
+  - Muestra todas las UV islands como líneas
+  - Islands seleccionables, movibles, rotables, escalables
+  - Herramientas: Select Island, Select Edge, Select Vertex
+  - Seams visualizados como líneas rojas
+  - Overlays: grid UV, texel density, stretch map
+
+  [SHADER GRAPH]
+  - Node editor completo con ax::NodeEditor o imnodes
+  - Nodos disponibles:
+    * Input: UV, Normal, Tangent, Position(World/Local), Camera Dir,
+             Time, Custom Property
+    * Texture: Texture2D, CubeMap, NormalMap, HDR
+    * Math: Add, Multiply, Divide, Power, Lerp, Clamp, Saturate,
+            Step, SmoothStep, Abs, Floor, Fract, Sin, Cos
+    * Vector: Dot, Cross, Normalize, Length, Swizzle, Split, Combine
+    * Color: Color Correction, Hue/Sat/Val, RGB→HSV, Blend Mode
+    * Lighting: Lambert, BlinnPhong, PBR (Cook-Torrance)
+    * Utility: If/Else, Switch, Fresnel, Noise (Value/Perlin/Voronoi)
+    * Output: PBR Output (Albedo/Metal/Rough/Normal/Emis/AO)
+  - Live preview en miniatura mientras editas
+  - Compila a GLSL ES3/ES2 automáticamente
+  - Export de shader como archivo .vert/.frag
+  - Hot-reload: el viewport actualiza al guardar conexiones
+
+  [TEXTURE VIEWER]
+  - Vista de la textura seleccionada con zoom/pan
+  - Selección de canal: RGB, R, G, B, A
+  - Mip level selector
+  - Info: resolución, formato, VRAM usage, mip count
+  - Histograma de luminancia
+
+  [ANIM EDITOR]  (ver Sección 10 para detalle)
+  - Curvas de animación de todos los parámetros animables
+  - Vista de dope sheet (keyframes como diamantes)
+  - Previsualización en el viewport principal simultáneamente
+
+  [PREFAB EDITOR]
+  - Viewport aislado para editar un prefab
+  - Cambios se propagan a todas las instancias en la escena
+  - Modo de override por instancia
+
+  VIEWPORT STATE MACHINE:
+  ───────────────────────
+  Cada viewport tiene su propio estado:
+  struct ViewportState {
+    Camera3D    camera;
+    ViewMode    mode;          // RENDERED, SOLID, WIREFRAME, etc.
+    ProjectionType projection; // PERSPECTIVE, ORTHO
+    bool        showGrid;
+    bool        showGizmos;
+    bool        showStats;
+    bool        showOverlays;
+    RenderTexture2D renderTarget;
+    float       exposureEV;    // para HDR
+    Entity      hoveredEntity;
+    Entity      selectedEntity;
+    SelectionBox selectionBox;
+    ImGuizmo::OPERATION gizmoOp;
+    ImGuizmo::MODE      gizmoMode; // LOCAL / WORLD
+  };
+
+  PICKING (selección de objetos):
+  ────────────────────────────────
+  Método: Object ID Picking
+  - Al hacer click en el viewport:
+    1. Render a un FBO especial donde cada objeto se dibuja con
+       su EntityID como color (R=id&0xFF, G=(id>>8)&0xFF, B=(id>>16)&0xFF)
+    2. glReadPixels(mouseX, mouseY, 1, 1) → decode EntityID
+    3. Marcar entidad como seleccionada
+  - Una sola llamada a glReadPixels por click (no en loop)
+  - Alternativa: Jolt ray cast para picking preciso con física
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+06. PANEL IZQUIERDO — SCENE HIERARCHY + ASSET BROWSER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  SCENE HIERARCHY PANEL
+  ─────────────────────
+  Layout: Panel ImGui con ImGuiWindowFlags_NoTitleBar, estilo custom
+  Backdrop: rgba(8,8,16,0.55) con ImGui_ImplRaylib_BlurBehind
+
+  Árbol de entidades renderizado con ImGui::TreeNodeEx + flags:
+  - ImGuiTreeNodeFlags_OpenOnArrow
+  - ImGuiTreeNodeFlags_SpanAvailWidth
+  - ImGuiTreeNodeFlags_FramePadding
+
+  Cada nodo muestra:
+  [ICON] [NAME]                [TAG]    [VIS]
+    │
+    ├── Ícono mid-poly (ImDrawList, no imagen): formas geométricas
+    │   según tipo de componente principal:
+    │   MESH     → triángulo con líneas internas
+    │   LIGHT    → estrella de 8 puntas
+    │   CAMERA   → hexágono con círculo interior
+    │   SCRIPT   → llaves { }
+    │   AUDIO    → onda de audio
+    │   VFX      → partícula con trails
+    │   PREFAB   → cubo con icono de instancia
+    │   EMPTY    → cruz de transformación
+    │
+    ├── Nombre: doble click para renombrar (InputText inline)
+    │
+    ├── Tag de tipo: rectángulo pequeño con color:
+    │   MESH→teal, MAT→purple, LIT→yellow, CAM→blue, VFX→red
+    │
+    └── Ojo de visibilidad: toggle con click (oculta en viewport)
+
+  Operaciones en el árbol:
+  - Drag & Drop entre nodos → reparentar
+  - Click derecho → context menu:
+    * Add Child Entity (submenu: Empty/Mesh/Light/Camera/...)
+    * Duplicate
+    * Delete (con confirmación)
+    * Create Prefab from...
+    * Focus in Viewport
+    * Properties
+  - Ctrl+D → duplicar seleccionado
+  - Delete → eliminar (con undo)
+  - Búsqueda: barra superior con filtro por nombre/tag
+
+  ASSET BROWSER PANEL
+  ───────────────────
+  Dos vistas: Grid (thumbnails) y List (detalle)
+
+  Grid view:
+  - Thumbnails generados en background thread
+  - Renderizados con rlgl (cada thumbnail es una mini-escena)
+  - Texturas: checker pattern + thumbnail de la imagen
+  - Meshes: render del mesh con PBR simple en ángulo 3/4
+  - Materials: esfera con el material aplicado
+  - Shaders: preview de la salida en esfera
+  - Audio: forma de onda generada
+  - Scripts: ícono con líneas de código
+
+  Path navigation:
+  - Breadcrumb arriba: Assets / Characters / Spaceship /
+  - Back/Forward buttons
+  - Filtro por tipo (dropdown)
+  - Barra de búsqueda con fuzzy matching
+
+  Operaciones:
+  - Doble click en carpeta → navegar
+  - Doble click en asset:
+    * Texture → abre TextureViewerPanel
+    * Mesh → abre en viewport con PreviewScene
+    * Material → abre MaterialEditorPanel
+    * Shader → abre ShaderGraphPanel
+    * Script → abre LuaConsolePanel con el script
+    * Scene → carga la escena
+  - Drag desde asset browser → drop en viewport (instanciar)
+  - Drag desde asset browser → drop en inspector (asignar)
+  - Click derecho → Import / Export / Rename / Delete / Duplicate
+  - Ctrl+I → Import file dialog
+
+  IMPORT DIALOG (ImGuiFileDialog):
+  - Filtros por extensión: .png .jpg .hdr .dds .obj .gltf .glb .wav .ogg .lua
+  - Preview del archivo antes de importar
+  - Opciones de importación por tipo:
+    TEXTURE: sRGB on/off, generar mipmaps on/off, compresión (BC1/BC3/BC7),
+             tamaño máximo (original/2048/1024/512)
+    MESH:    Calcular normales (on/off), escala de importación,
+             eje forward (+Y/-Y/+Z), generar LODs (0-4), optimizar vértices
+    AUDIO:   Sample rate, mono/stereo, streaming (para archivos grandes)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+07. PANEL DERECHO — INSPECTOR COMPLETO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  El inspector muestra los componentes de la entidad seleccionada.
+  Cada componente es un ImGui TreeNode colapsable con header purple.
+
+  COMPONENTE: Transform
+  ─────────────────────
+  - Position:  Vec3Widget (X rojo, Y verde, Z azul) + reset button
+  - Rotation:  Vec3Widget en Euler grados + reset
+  - Scale:     Vec3Widget + lock aspect ratio button
+  - World pos: Lectura del transform global (readonly, expandible)
+  - Botón "Copy Transform" → clipboard
+  - Botón "Paste Transform" desde clipboard
+
+  COMPONENTE: MeshRenderer
+  ─────────────────────────
+  - Mesh slot: AssetDropTarget con thumbnail del mesh actual
+    * Drag & drop desde asset browser
+    * Click → abre file picker filtrado a meshes
+  - Materials[]: array de material slots (uno por submesh)
+    * Cada slot: AssetDropTarget con preview de material
+    * "+" para agregar, "–" para quitar
+  - Cast Shadows: toggle
+  - Receive Shadows: toggle
+  - LOD:
+    * LOD 0: [mesh] [distance: 0]
+    * LOD 1: [mesh] [distance: 20]
+    * LOD 2: [mesh] [distance: 60]
+    * LOD Bias slider
+  - Instancing: toggle (habilita GPU instancing si mesh lo soporta)
+  - Bounds override: AABB manual o calculado
+
+  COMPONENTE: Material (en MaterialEditorPanel dedicado)
+  ────────────────────────────────────────────────────
+  - Shader selector (dropdown + search)
+  - Todas las propiedades del shader expuestas automáticamente:
+    * float   → slider + drag float
+    * vec2/3/4 → Vec2/3/4Widget
+    * color    → ColorWidget con HDR support
+    * texture  → TextureSlot (preview + drop target)
+    * bool     → checkbox
+    * enum     → combo box
+  - Blend Mode: Opaque / Alpha Clip / Alpha Blend / Additive
+  - Cull Mode: Back / Front / None
+  - Z Write: on/off
+  - Render Queue: number input (0=background, 2000=opaque, 3000=transparent)
+
+  COMPONENTE: Light
+  ─────────────────
+  - Type: Directional / Point / Spot / Area (radio buttons)
+  - Color: ColorWidget HDR (puede ser > 1.0)
+  - Intensity: slider 0-100 con drag
+  - Directional:
+    * Shadows: toggle + resolution (512/1024/2048/4096)
+    * Shadow bias / normal bias
+    * Cascade count (1-4) para CSM
+  - Point:
+    * Range: slider + drag
+    * Attenuation: constant/linear/quadratic o inverse-square
+    * Shadows (cubemap): toggle + resolution
+  - Spot:
+    * Range, Inner/Outer angle
+    * Cookie texture
+    * Shadows: toggle
+  - Area (LTC, solo ES3):
+    * Shape: Rect / Disk
+    * Width / Height
+    * Two-sided: toggle
+
+  COMPONENTE: Camera
+  ──────────────────
+  - FOV slider (30-120°)
+  - Near / Far clipping
+  - Ortho size (si es ortográfica)
+  - Projection: Perspective / Orthographic
+  - Priority (para múltiples cámaras)
+  - Clear: Skybox / Solid Color / Depth Only / Nothing
+  - Background color (si Clear = Solid Color)
+  - Viewport rect (normalizado 0-1 para split-screen)
+  - Post Processing overrides: Bloom intensity, Exposure EV
+
+  COMPONENTE: RigidBody (Jolt)
+  ─────────────────────────────
+  - Body Type: Static / Kinematic / Dynamic
+  - Mass: drag float
+  - Linear Drag / Angular Drag: sliders
+  - Use Gravity: checkbox
+  - Collision Layer / Mask: bitmask editor
+  - Material: friction + restitution
+  - Lock Position/Rotation axes: checkboxes X/Y/Z
+
+  COMPONENTE: Collider
+  ─────────────────────
+  - Shape: Box / Sphere / Capsule / Mesh / Convex Hull
+  - Is Trigger: checkbox
+  - Center offset: Vec3Widget
+  - Box: Size Vec3
+  - Sphere: Radius
+  - Capsule: Radius + Height
+  - Mesh/Convex: Mesh asset drop target
+
+  COMPONENTE: AudioSource
+  ────────────────────────
+  - Clip: AudioClip drop target + play button inline
+  - Play On Awake: checkbox
+  - Loop: checkbox
+  - Volume: slider 0-1
+  - Pitch: slider 0.1-3.0
+  - Spatial Blend: slider 0 (2D) - 1 (3D)
+  - Min/Max Distance: dual-handle slider
+  - Rolloff: Linear / Logarithmic / Custom curve
+  - Priority: 0-256
+
+  COMPONENTE: LuaScript
+  ──────────────────────
+  - Script asset: drop target
+  - Script variables expuestas (via comentario --[[@export]]):
+    * Se muestran automáticamente en el inspector
+    * Editables sin recompilar
+  - Botón "Edit Script" → abre en LuaConsolePanel
+  - Estado: Running / Error (con mensaje inline)
+
+  COMPONENTE: ParticleSystem
+  ───────────────────────────
+  - Duration / Looping
+  - Emission: rate over time, bursts
+  - Shape: Sphere / Hemisphere / Cone / Box / Circle / Mesh
+  - Start: Lifetime, Speed, Size, Color, Rotation (rangos)
+  - Gravity multiplier
+  - Renderer: Billboard / Stretched / Mesh
+  - Material slot
+  - Módulos: Velocity over Lifetime, Color over Lifetime,
+             Size over Lifetime, Noise (Perlin), Collision
+  - Botón Preview (simula en viewport)
+
+  COMPONENTE: Animator
+  ─────────────────────
+  - Controller asset drop target
+  - Current State: display
+  - Parameters: lista de parámetros (bool/int/float/trigger)
+    * Editables en runtime para pruebas
+  - Apply Root Motion: checkbox
+  - Botón "Open Animator" → abre el panel de state machine
+
+  ADD COMPONENT BUTTON:
+  ─────────────────────
+  - Popup con lista categorizada de todos los componentes
+  - Búsqueda fuzzy
+  - Recently used en la parte superior
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+08. SISTEMA DE MATERIALES PBR
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  MATERIAL DATA LAYOUT (UBO en ES3):
+  ───────────────────────────────────
+  layout(std140) uniform MaterialUBO {
+      vec4  albedoColor;       // RGB albedo, A alpha cutoff
+      float metallic;          // 0 dieléctrico, 1 metálico
+      float roughness;         // 0 espejo, 1 mate
+      float ao;                // ambient occlusion strength
+      float emissiveStrength;  // multiplicador de emissive
+      vec4  emissiveColor;     // color de emisión HDR
+      float normalStrength;    // intensidad del normal map
+      float heightScale;       // parallax mapping scale
+      float uvTiling;          // tiling uniforme
+      vec2  uvOffset;          // offset UV
+      int   hasAlbedoMap;      // bitmask de texturas presentes
+      int   hasNormalMap;
+      int   hasORMMap;         // ORM = Occlusion/Roughness/Metallic
+      int   hasEmissiveMap;
+      int   hasHeightMap;
+  };
+
+  TEXTURE SLOTS POR MATERIAL:
+  ───────────────────────────
+  Slot 0: Albedo map        (sRGB, BC1/BC3 compressed)
+  Slot 1: Normal map        (Linear, BC5 compressed)
+  Slot 2: ORM map           (Linear, BC1 — R=AO G=Rough B=Metal)
+  Slot 3: Emissive map      (sRGB, BC1 compressed)
+  Slot 4: Height map        (Linear, BC4 — para parallax)
+  Slot 5: Opacity mask      (Linear, BC4)
+  Slot 6: Detail albedo     (sRGB, BC1)
+  Slot 7: Detail normal     (Linear, BC5)
+  Slot 8: IBL Irradiance    (RGBE cubemap)
+  Slot 9: IBL Prefilter     (RGBE cubemap, mipmapped)
+  Slot 10: BRDF LUT         (RG16F, 512x512)
+  Slot 11: Shadow map       (Depth24)
+  Slot 12: SSAO             (R8)
+
+  SHADER PBR (pbr.frag) — ECUACIONES CLAVE:
+  ──────────────────────────────────────────
+  // BRDF de Cook-Torrance
+  // D (GGX NDF): distribución de microfacetas
+  // G (Smith): geometría shadowing/masking
+  // F (Schlick): Fresnel
+  //
+  // Lo = ∫ (kd × f_lambert + ks × f_cook-torrance) × Li × (N·L) dω
+  //
+  // IBL: separación entre diffuse (irradiance map) y specular
+  //      (prefiltered env map + BRDF LUT split-sum approximation)
+
+  MATERIAL LIBRARY PANEL:
+  ────────────────────────
+  - Lista scrollable de todos los materiales del proyecto
+  - Preview sphere de cada material
+  - Click → carga en MaterialEditorPanel
+  - Botón "New PBR Material" → crea .fmat con valores default
+  - Botón "New Shader Graph Material" → abre ShaderGraphPanel
+  - Drag desde lista → drop en mesh en viewport
+  - Materiales built-in: PBR, Toon, Unlit, Hologram, Particle, SkyBox
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+09. SHADER GRAPH — NODE EDITOR
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  IMPLEMENTACIÓN: ax::NodeEditor (imgui-node-editor)
+  ─────────────────────────────────────────────────
+  Cada nodo tiene:
+  - Header con color por categoría (Texture=azul, Math=verde, etc.)
+  - Input pins a la izquierda (círculos de color por tipo)
+  - Output pins a la derecha
+  - Body con controles inline (sliders para constantes, etc.)
+
+  Pin types con colores asignados:
+  - float   → gris claro
+  - vec2    → amarillo
+  - vec3    → naranja (en el shader graph el naranja sí está permitido)
+  - vec4    → blanco
+  - color   → preview del color actual
+  - texture → celeste
+  - bool    → rojo
+  - matrix  → azul oscuro
+
+  COMPILADOR DE NODOS A GLSL:
+  ───────────────────────────
+  El shader graph tiene un compilador que:
+  1. Topological sort del grafo de nodos
+  2. Genera código GLSL para cada nodo en orden
+  3. Optimizaciones:
+     - Dead code elimination (nodos no conectados al output)
+     - Constant folding (nodos Math con sólo constantes)
+     - Common subexpression elimination
+  4. Genera versión ES3 (preferido) y ES2 (fallback automático)
+  5. Inyecta los uniforms del material automáticamente
+  6. Valida con glCompileShader y reporta errores por nodo
+
+  NODOS ESPECIALES:
+  ─────────────────
+  Custom Code Node: permite escribir GLSL inline dentro del nodo
+  Preview Node: renderiza en tiempo real la salida parcial del grafo
+  Comment Node: caja de comentario (no genera código)
+  Reroute Node: punto de ruteo para organizar cables
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+10. TIMELINE & ANIMATION SYSTEM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  LAYOUT DEL PANEL TIMELINE:
+  ──────────────────────────
+  ┌─────────────────────────────────────────────────────────────────┐
+  │  [⏮][▶][⏭]  0:00:000  │  24fps  │  Frame: 0  │  Loop:[✓]   ◇ ⊞│
+  ├──────────┬──────────────────────────────────────────────────────┤
+  │ Properties│ ruler: 0    4    8    12   16   20   24   ...        │
+  │           │  ▼                                                   │
+  │ Position X│  ◆─────────────────◆───────────────────◆           │
+  │ Position Y│  ◆─────────────────◆                               │
+  │ Position Z│  ◆─────────────────────────────────────◆           │
+  │ Rotation Y│  ◆─────────────────◆───────────────────◆           │
+  │ Scale     │  ◆─────────────────────────────────────◆           │
+  │ Mat/Emis  │  ◆─────────────────◆                               │
+  └──────────┴──────────────────────────────────────────────────────┘
+
+  Modos de vista:
+  - Dope Sheet: keyframes como diamantes (◆) en línea de tiempo
+  - Curve Editor: curvas bezier de cada propiedad
+  - Graph Editor (para blend trees)
+
+  PROPIEDADES ANIMABLES (grabadas automáticamente):
+  ─────────────────────────────────────────────────
+  Transform: position.xyz, rotation.xyz (euler), scale.xyz
+  Material:  todas las propiedades float/vec/color
+  Light:     color, intensity, range, angle
+  Camera:    fov, orthoSize, near, far
+  Custom:    cualquier propiedad marcada con [Animatable] en C++
+             o [--[[@animate]] ] en Lua
+
+  KEYFRAME INTERPOLATION:
+  ────────────────────────
+  - Constant  → valor instantáneo sin transición
+  - Linear    → interpolación lineal directa
+  - Bezier    → handles de Bezier en la curva editor
+  - Ease In   → acceleración al inicio
+  - Ease Out  → deceleración al final
+  - Ease Both → suavizado en ambos extremos
+
+  ANIMACIONES DESDE ARCHIVO:
+  ──────────────────────────
+  - Import de animaciones glTF 2.0 (TRS animations + morph targets)
+  - Import de animaciones .BVH (motion capture)
+  - Retargeting básico de animaciones entre skeletons
+
+  ANIMATION STATE MACHINE:
+  ─────────────────────────
+  - Panel de nodos para states y transitions
+  - States: AnimationClip + speed + loop
+  - Transitions: condiciones (parameter comparisons)
+  - Any State, Entry, Exit nodes
+  - Blend Trees (1D: velocidad → walk/run, 2D: dirección)
+  - Sub-State Machines
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+11. SISTEMA DE CÁMARA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  EDITOR CAMERA (no es una entidad de escena):
+  ─────────────────────────────────────────────
+  Modos:
+  [ORBIT]     : Orbita alrededor del pivot (punto de interés)
+                MMB drag → orbit, Shift+MMB → pan, Scroll → zoom
+                Almacena: yaw, pitch, distance, pivot
+
+  [FLYTHROUGH]: Cámara libre estilo FPS para navegar la escena
+                Click derecho hold → activa flythrough
+                WASD → mover, QE → arriba/abajo
+                Mouse → rotar
+                Shift → boost de velocidad
+
+  [ORTHO TOP/FRONT/RIGHT]: Vistas ortogonales fijas
+                MMB → pan, Scroll → zoom (ortho size)
+
+  SMOOTH TRANSITIONS:
+  ───────────────────
+  Al presionar Numpad/shortcuts de vista, la cámara hace una
+  interpolación suave (ease-out cubic) de 0.3s hacia la nueva posición.
+  F (frame selected) usa el mismo sistema de smooth interpolation.
+
+  CAMERA BOOKMARKS:
+  ─────────────────
+  Ctrl+1 a Ctrl+9 → guardar posición de cámara
+  1 a 9 → restaurar posición (con transición suave)
+  Almacenado en el proyecto por escena
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+12. SISTEMA DE ILUMINACIÓN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  LIGHT UBO (máximo 256 luces en ES3):
+  ─────────────────────────────────────
+  layout(std140) uniform LightBuffer {
+      int     lightCount;
+      Light   lights[256];
+  };
+  struct Light {
+      vec4  positionType;    // XYZ = pos, W = type (0=dir,1=point,2=spot)
+      vec4  colorIntensity;  // RGB = color, W = intensity
+      vec4  direction;       // XYZ = dir, W = range
+      vec4  spotParams;      // X=inner, Y=outer, Z=shadowIdx, W=flags
+  };
+
+  IBL (Image-Based Lighting):
+  ─────────────────────────────
+  - Cargar HDR (.hdr, .exr) como skybox
+  - Difuse Irradiance: cubemap 32x32 (integración de esfera completa)
+  - Specular Prefilter: cubemap 256x256 con 5 mip levels (roughness)
+  - BRDF LUT: texture 512x512 precomputada (NdotV, roughness → R, G)
+  - Precalculados al cargar la HDR (background job, 2-5 segundos)
+  - Almacenados en caché como .dds
+
+  SHADOW SYSTEM:
+  ──────────────
+  Directional con CSM (Cascaded Shadow Maps):
+  - 4 cascadas con distancias configurables
+  - PCF soft shadows (4x4 o 8x8 taps)
+  - Stable shadows (snap to shadow texel)
+  - Bias adaptativo por cascada
+
+  Point lights (Cubemap shadows):
+  - 6 faces de depth render (costoso, usar con moderación)
+  - Máximo 4 point light shadows simultáneos
+
+  Spot lights:
+  - Single depth texture
+  - PCF estándar
+  - Cookie texture support
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+13. SISTEMA DE FÍSICA (JOLT)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  INICIALIZACIÓN JOLT:
+  ─────────────────────
+  PhysicsSystem (Jolt) ← inicializado con:
+  - max_bodies = 10240
+  - max_body_pairs = 65536
+  - max_contact_constraints = 10240
+  - JobSystemThreadPool(4 threads) ← usa thread pool nativo
+  - TempAllocatorImpl(32MB) ← para allocations temporales de física
+
+  INTEGRACIÓN CON ECS:
+  ─────────────────────
+  PhysicsSystem::Update():
+  1. Sync transforms ECS → Jolt (para objetos kinematic/teleportados)
+  2. jolt_physics_system.Update(deltaTime, sub_steps=2)
+  3. Sync transforms Jolt → ECS (para objetos dynamic)
+
+  SHAPES DISPONIBLES:
+  ────────────────────
+  BoxShape        → AABB orientado
+  SphereShape     → esfera
+  CapsuleShape    → cápsula (perfecta para personajes)
+  CylinderShape   → cilindro
+  MeshShape       → mesh exacto (solo static, costoso)
+  ConvexHullShape → convex hull (generado en import)
+  CompoundShape   → combinación de shapes (vehículos, etc.)
+  HeightFieldShape → terrain collider (grid de alturas)
+
+  PHYSICS DEBUG RENDERER:
+  ────────────────────────
+  Jolt tiene una interfaz DebugRenderer que renderizamos
+  con rlgl en el viewport cuando el modo Physics Debug está activo:
+  - Wireframes de shapes en verde (sleeping) / azul (active)
+  - Constraints como líneas y arcos
+  - Contact points como puntos rojos
+  - AABB de broad phase
+  - Centro de masa
+  - Velocidades como flechas
+
+  EVENTS / CALLBACKS:
+  ────────────────────
+  ContactListener implementado:
+  - OnContactAdded(body1, body2) → dispatcha PhysicsCollisionEvent
+  - OnContactPersisted(...)
+  - OnContactRemoved(...)
+  Estos eventos son consumibles por LuaScript:
+  entity:onCollisionEnter(function(other) ... end)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+14. SISTEMA DE SCRIPTING (LUA)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  LuaJIT + sol3 para bindings idiomáticos.
+
+  API EXPUESTA A LUA (forge namespace):
+  ──────────────────────────────────────
+  forge.scene:
+    :createEntity(name) → Entity
+    :destroyEntity(entity)
+    :findEntity(name) → Entity
+    :getEntitiesWithTag(tag) → []Entity
+
+  entity:
+    :addComponent<T>() → T
+    :getComponent<T>() → T
+    :hasComponent<T>() → bool
+    :removeComponent<T>()
+    :getName() → string
+    :setName(name)
+    :getParent() → Entity
+    :setParent(parent)
+    :getChildren() → []Entity
+
+  transform:
+    .position = vec3
+    .rotation = quat (o euler via :setEuler)
+    .scale    = vec3
+    :getForward() → vec3
+    :getRight() → vec3
+    :getUp() → vec3
+    :lookAt(target)
+
+  input:
+    :isKeyDown(key) → bool
+    :isKeyPressed(key) → bool
+    :isMouseButtonDown(btn) → bool
+    :getMouseDelta() → vec2
+    :getAxis("Horizontal") → float
+
+  physics:
+    :raycast(from, dir, maxDist) → RaycastHit?
+    :overlapSphere(center, radius) → []Entity
+    :addForce(entity, force)
+    :addImpulse(entity, impulse)
+
+  audio:
+    :playClip(clip, pos?) → SoundHandle
+    :stopSound(handle)
+    :setVolume(handle, vol)
+
+  math: vec2, vec3, vec4, quat, mat4 (todos los operadores)
+
+  debug:
+    :drawLine(from, to, color)
+    :drawSphere(pos, radius, color)
+    :drawText(pos, text, color)
+    :log(message)
+
+  CICLO DE VIDA DE UN SCRIPT:
+  ───────────────────────────
+  function Start()  → llamado al iniciar la escena
+  function Update() → cada frame (deltaTime disponible como forge.time.delta)
+  function FixedUpdate() → cada physics step (1/60 s)
+  function OnDestroy()
+  function OnCollisionEnter(other)
+  function OnCollisionExit(other)
+  function OnTriggerEnter(other)
+  function OnTriggerExit(other)
+  function OnGUI()  → para UI in-game con ImGui desde Lua
+
+  LUA CONSOLE PANEL:
+  ──────────────────
+  - REPL interactivo: escribe Lua y ejecuta en la escena viva
+  - Output con colores: log=blanco, warn=amarillo, error=rojo
+  - Historial de comandos (flecha arriba/abajo)
+  - Autocompletado de la API de forge
+  - Editor de archivos .lua con syntax highlighting básico
+  - Hot-reload: al guardar el .lua, el script se recarga
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+15. SISTEMA DE ASSETS — PIPELINE COMPLETO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  IMPORT PIPELINE:
+  ─────────────────
+  source_file.png →
+    [1] TextureImporter::Import()
+        - Carga con stb_image
+        - Convierte a formato requerido (RGBA8/RGB8/etc.)
+        - Genera mipmaps (con filtro Lanczos si calidad=high)
+        - Comprime a BC1/BC3/BC7 en background thread
+        - Genera thumbnail (128x128, RGBA8)
+        - Guarda assets/compiled/HASH.tex (formato binario)
+        - Guarda assets/source/textures/file.png.meta (JSON con settings)
+    [2] AssetDatabase::Register(UUID, path, type)
+    [3] Si el asset ya estaba en uso → hot-reload automático
+
+  source_mesh.gltf →
+    [1] cgltf → parse del archivo
+    [2] Por cada mesh:
+        - Calcula normales si faltan
+        - Calcula tangentes (MikkTSpace algorithm)
+        - Genera UV seams si es necesario
+        - Optimiza vertex cache (meshoptimizer)
+        - Genera LODs con meshoptimizer::simplify (LOD0=100%, 1=50%, 2=25%, 3=12%)
+        - Genera convex hull para física
+        - Empaqueta en .fmesh binary
+    [3] Importa materiales glTF → .fmat JSON
+    [4] Importa animaciones → .fanim binary
+    [5] Importa skeleton → .fskel binary
+
+  HOT RELOAD:
+  ───────────
+  efsw monitora assets/ en background thread.
+  Al detectar cambio en archivo source:
+  1. Re-ejecuta el importer en background thread
+  2. Al completar, en el main thread:
+     - Textura: glTexSubImage2D (actualizar GPU sin destruir handle)
+     - Shader:  recompilar, si ok → swap shader program
+     - Mesh:    reupload VBO
+     - Script:  reload Lua script (llama OnDestroy, recarga, llama Start)
+  3. Viewport actualiza automáticamente
+
+  META FILES:
+  ───────────
+  Cada asset source tiene un .meta JSON con:
+  - GUID (UUID v4, generado al primer import)
+  - Import settings específicos del tipo
+  - Timestamps para detección de cambios
+  Los .meta se incluyen en control de versiones (git).
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+16. SISTEMA DE UNDO/REDO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Implementación con Command Pattern:
+
+  class ICommand {
+  public:
+      virtual void Execute() = 0;
+      virtual void Undo() = 0;
+      virtual std::string GetDescription() = 0;
+  };
+
+  class CommandHistory {
+      std::deque<ICommand*> undoStack; // max 200 items
+      std::deque<ICommand*> redoStack;
+  public:
+      void Execute(ICommand* cmd);
+      void Undo();
+      void Redo();
+  };
+
+  COMANDOS IMPLEMENTADOS:
+  ─────────────────────────
+  TransformCommand       → mover/rotar/escalar entidad
+  AddEntityCommand       → agregar entidad a escena
+  DeleteEntityCommand    → eliminar entidad (guarda snapshot)
+  ReparentCommand        → cambiar parent en jerarquía
+  ComponentAddCommand    → agregar componente
+  ComponentRemoveCommand → quitar componente
+  PropertyChangeCommand  → cambiar cualquier propiedad del inspector
+  MaterialAssignCommand  → asignar material a mesh
+  SelectionCommand       → cambiar selección (para undo de selects)
+  SceneLoadCommand       → load de escena (guarda escena anterior)
+
+  MERGE DE COMANDOS:
+  ──────────────────
+  TransformCommands consecutivos del mismo objeto en el mismo frame
+  se fusionan en uno solo (dragging en viewport no genera 60 undo steps)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+17. SISTEMA DE PLUGINS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Plugins como shared libraries (.dll/.so/.so para android) con API C:
+
+  // En el plugin:
+  FORGE_PLUGIN_API ForgePlugin* CreatePlugin();
+  FORGE_PLUGIN_API void DestroyPlugin(ForgePlugin* plugin);
+
+  struct ForgePlugin {
+      const char*  name;
+      const char*  version;
+      const char*  author;
+      void (*OnInit)(ForgePluginAPI* api);
+      void (*OnShutdown)();
+      void (*OnUpdate)(float dt);
+      void (*OnImGui)();         ← agrega ventanas al editor
+  };
+
+  PluginManager:
+  - Busca plugins/ en el directorio del proyecto y del editor
+  - dlopen / LoadLibrary para cargar dinámicamente
+  - Hot-reload de plugins (solo en debug mode)
+  - API expuesta al plugin: crear entidades, acceder a assets,
+    registrar herramientas en la toolbar, agregar importers custom
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+18. SISTEMA DE PROYECTO / SERIALIZACIÓN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  .forge PROJECT FILE (JSON):
+  ───────────────────────────
+  {
+    "forge_version": "1.0.0",
+    "name": "MyGame",
+    "startup_scene": "assets/scenes/main.fge",
+    "target_api": "OPENGL_ES3",
+    "render": {
+      "msaa": 4,
+      "shadow_quality": "HIGH",
+      "bloom": true,
+      "ssao": true,
+      "target_fps": 60
+    },
+    "physics": {
+      "gravity": [0, -9.81, 0],
+      "fixed_timestep": 0.0167
+    },
+    "build_targets": {
+      "windows": { "subsystem": "WINDOWS" },
+      "linux":   { "architecture": "x86_64" },
+      "android": { "min_sdk": 26, "target_sdk": 34, "orientation": "landscape" }
+    }
+  }
+
+  .fge SCENE FILE (JSON comprimido con zlib):
+  ────────────────────────────────────────────
+  {
+    "version": 1,
+    "entities": [
+      {
+        "id": "550e8400-e29b-41d4-a716-446655440000",
+        "name": "Spaceship_Hull",
+        "parent": null,
+        "active": true,
+        "tags": ["mesh", "player"],
+        "components": [
+          { "type": "Transform",
+            "position": [0,0,0], "rotation": [0,45,0], "scale": [1,1,1] },
+          { "type": "MeshRenderer",
+            "mesh": "asset://meshes/hull.fmesh",
+            "materials": ["asset://materials/hull_pbr.fmat"],
+            "castShadows": true, "receiveShadows": true }
+        ]
+      }
+    ],
+    "environment": {
+      "skybox": "asset://hdri/space.hdr",
+      "ambient_color": [0.02, 0.02, 0.05],
+      "fog": { "enabled": false }
+    }
+  }
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+19. BACKEND DE PLATAFORMAS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  WINDOWS:
+  ─────────
+  - Raylib usa GLFW (incluido) para crear ventana Win32 con contexto OpenGL
+  - Para forzar GPU discreta (ver Sección 29):
+    * Export de símbolos NvOptimusEnablement y AmdPowerXpressRequestHighPerformance
+  - ImGui backend: imgui_impl_opengl3 + imgui_impl_glfw (vía rlImGui)
+  - Rutas de assets: usar std::filesystem para portabilidad
+  - Crashpad o Google Breakpad para crash reporting (opcional)
+  - Build: MSVC 2022 (cl.exe) o MinGW-w64 con Clang
+
+  LINUX:
+  ───────
+  - Raylib usa GLFW en Wayland/X11 automáticamente
+  - GPU primaria: se detecta via GLFW que usa el driver Mesa/propietario
+  - Para asegurar GPU discreta en Optimus (NVIDIA+Intel):
+    * Variable de entorno: __NV_PRIME_RENDER_OFFLOAD=1
+    *                      __GLX_VENDOR_LIBRARY_NAME=nvidia
+    * Forge los establece programáticamente si detecta NVIDIA disponible
+  - Para AMD con Mesa:
+    * DRI_PRIME=1 fuerza el uso de la GPU secundaria discreta
+  - Build: GCC 13+ o Clang 17+ con CMake + Ninja
+  - Empaquetado: AppImage (auto-contenido) o Flatpak
+
+  ANDROID:
+  ─────────
+  - android_main como entry point (android-native-app-glue)
+  - Raylib soporta Android nativamente con su propio backend GLES
+  - EGL para gestión del contexto OpenGL ES
+  - Input: touch events → traducidos a mouse/keyboard equivalentes
+    * Single touch → mouse
+    * Pinch → zoom
+    * Two-finger rotate → orbit camera
+    * Back button → abre menú de opciones
+  - Assets: AAssetManager para leer desde APK
+  - Viewport touch controls adaptados:
+    * Single touch drag → orbit
+    * Two-finger drag → pan
+    * Pinch → zoom
+    * Triple tap → reset camera
+  - ImGui en Android: teclado virtual se muestra al hacer click en InputText
+  - Orientación forzada: landscape (editor no funciona en portrait)
+  - Target API level 34 (Android 14), min API 26 (Android 8.0)
+  - GPU: todos los Android modernos tienen GPU con GLES3 support
+    * Snapdragon Adreno (ES3.2 completo)
+    * Mali (ES3.1/3.2)
+    * PowerVR (ES3.0+)
+    * Tensor (Google, ES3.2)
+  - Tamaño de APK optimizado con asset compression y strip de debug symbols
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+20. COMPILACIÓN & BUILD SYSTEM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ROOT CMakeLists.txt (estructura):
+  ──────────────────────────────────
+  cmake_minimum_required(VERSION 3.28)
+  project(Forge VERSION 1.0.0 LANGUAGES C CXX)
+  set(CMAKE_CXX_STANDARD 23)
+
+  Dependencias vía CPM.cmake (header-only download):
+  - CPMAddPackage("gh:raysan5/raylib#5.5")
+  - CPMAddPackage("gh:ocornut/imgui#docking")
+  - CPMAddPackage("gh:raylib-extras/rlImGui")
+  - CPMAddPackage("gh:CedricGuillemet/ImGuizmo")
+  - CPMAddPackage("gh:jrouwe/JoltPhysics#v4.0.2")
+  - CPMAddPackage("gh:ThePhD/sol2#v3.3.0")
+  - (LuaJIT vía submodule o vcpkg)
+  - CPMAddPackage("gh:nlohmann/json#v3.11.3")
+  - CPMAddPackage("gh:SpartanJ/efsw")
+  - CPMAddPackage("gh:zeux/meshoptimizer")
+  - CPMAddPackage("gh:jkuhlmann/cgltf")
+
+  CMakePresets.json PRESETS:
+  ─────────────────────────
+  "windows-debug"   : MSVC, Debug, x64, ASAN habilitado
+  "windows-release" : MSVC, Release, x64, optimizaciones máximas
+  "linux-debug"     : Clang, Debug, x64, ASAN + UBSAN
+  "linux-release"   : Clang, Release, x64, LTO habilitado
+  "android-debug"   : NDK r26, arm64-v8a, Debug
+  "android-release" : NDK r26, arm64-v8a + x86_64, Release, min-size
+
+  SHADER PRE-COMPILATION:
+  ────────────────────────
+  Durante el build, un shader compiler custom:
+  1. Lee todos los .vert/.frag en shaders/
+  2. Compila con GLSLANG para validación
+  3. Genera versiones ES2 y ES3
+  4. Los empaqueta como const char* en shaders_embedded.hpp
+  5. En runtime: primero intenta cargar desde disco (para edición),
+     fallback a embedded (para distribución)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+21. ENTIDADES & COMPONENTES (ECS)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ECS simplificado pero eficiente:
+
+  Entity = uint64_t (32 bits index | 32 bits generation)
+
+  ComponentPool<T>:
+  - Array denso de T (sin huecos, data-oriented)
+  - sparse_array[entity_index] → dense_array_index
+  - Iteración O(N) sobre todos los T sin cache misses
+
+  Scene contiene:
+  - ComponentPool<Transform>
+  - ComponentPool<MeshRenderer>
+  - ComponentPool<Light>
+  - ComponentPool<Camera>
+  - ComponentPool<RigidBody>
+  - ComponentPool<Collider>
+  - ComponentPool<AudioSource>
+  - ComponentPool<LuaScript>
+  - ComponentPool<Animator>
+  - ComponentPool<ParticleSystem>
+  - ComponentPool<Tag>           ← tags string para búsqueda
+  - ComponentPool<Name>          ← nombre de la entidad
+  - ComponentPool<Relationship>  ← parent/children para scene graph
+
+  REGISTRO DE COMPONENTES (para Inspector dinámico):
+  ───────────────────────────────────────────────────
+  ComponentRegistry usa macros para auto-registrar:
+
+  FORGE_COMPONENT(Transform)
+  FORGE_PROPERTY(Transform, position, Vec3)
+  FORGE_PROPERTY(Transform, rotation, Vec3)
+  FORGE_PROPERTY(Transform, scale, Vec3)
+
+  Esto genera código de reflexión que el Inspector usa para
+  mostrar automáticamente las propiedades sin código manual.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+26. DEAR IMGUI — UI ARCHITECTURE COMPLETA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  SETUP IMGUI + RLIMGUI:
+  ──────────────────────
+  // En App::Init():
+  IMGUI_CHECKVERSION();
+  ImGui::CreateContext();
+  ImGuiIO& io = ImGui::GetIO();
+  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+  io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;  // ventanas flotantes
+  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+
+  rlImGuiSetup(true);  // true = dark theme base (overrideamos después)
+  Theme::Apply();      // aplica el tema neon green/purple
+
+  TEMA FORGE (Theme::Apply()):
+  ─────────────────────────────
+  ImGuiStyle& s = ImGui::GetStyle();
+  s.WindowRounding    = 3.0f;
+  s.ChildRounding     = 3.0f;
+  s.FrameRounding     = 2.0f;
+  s.PopupRounding     = 3.0f;
+  s.ScrollbarRounding = 2.0f;
+  s.GrabRounding      = 2.0f;
+  s.TabRounding       = 2.0f;
+  s.WindowBorderSize  = 1.0f;
+  s.FrameBorderSize   = 0.0f;
+  s.WindowPadding     = {8.0f, 8.0f};
+  s.FramePadding      = {5.0f, 3.0f};
+  s.ItemSpacing       = {6.0f, 4.0f};
+  s.IndentSpacing     = 16.0f;
+  s.ScrollbarSize     = 10.0f;
+
+  ColorsTable[ImGuiCol_WindowBg]         = rgba(8,8,16, 0.88)
+  ColorsTable[ImGuiCol_ChildBg]          = rgba(6,6,14, 0.60)
+  ColorsTable[ImGuiCol_PopupBg]          = rgba(5,5,12, 0.95)
+  ColorsTable[ImGuiCol_Border]           = rgba(57,255,138, 0.20)
+  ColorsTable[ImGuiCol_FrameBg]          = rgba(5,5,12, 0.70)
+  ColorsTable[ImGuiCol_FrameBgHovered]   = rgba(57,255,138, 0.10)
+  ColorsTable[ImGuiCol_FrameBgActive]    = rgba(57,255,138, 0.18)
+  ColorsTable[ImGuiCol_TitleBg]          = rgba(5,5,12, 0.85)
+  ColorsTable[ImGuiCol_TitleBgActive]    = rgba(8,8,20, 0.95)
+  ColorsTable[ImGuiCol_Header]           = rgba(176,96,255, 0.12)
+  ColorsTable[ImGuiCol_HeaderHovered]    = rgba(176,96,255, 0.22)
+  ColorsTable[ImGuiCol_HeaderActive]     = rgba(176,96,255, 0.35)
+  ColorsTable[ImGuiCol_Button]           = rgba(57,255,138, 0.10)
+  ColorsTable[ImGuiCol_ButtonHovered]    = rgba(57,255,138, 0.22)
+  ColorsTable[ImGuiCol_ButtonActive]     = rgba(57,255,138, 0.35)
+  ColorsTable[ImGuiCol_SliderGrab]       = rgba(57,255,138, 0.75)
+  ColorsTable[ImGuiCol_SliderGrabActive] = rgba(57,255,138, 1.00)
+  ColorsTable[ImGuiCol_CheckMark]        = rgba(57,255,138, 1.00)
+  ColorsTable[ImGuiCol_Tab]              = rgba(8,8,20, 0.80)
+  ColorsTable[ImGuiCol_TabHovered]       = rgba(57,255,138, 0.20)
+  ColorsTable[ImGuiCol_TabActive]        = rgba(8,8,20, 0.95)
+  ColorsTable[ImGuiCol_TabSelectedOverline] = rgba(57,255,138, 1.00)
+  ColorsTable[ImGuiCol_DockingPreview]   = rgba(57,255,138, 0.30)
+  ColorsTable[ImGuiCol_Text]             = rgba(240,237,232, 1.00)
+  ColorsTable[ImGuiCol_TextDisabled]     = rgba(96,104,96, 1.00)
+  ColorsTable[ImGuiCol_Separator]        = rgba(57,255,138, 0.12)
+
+  FONTS (con FreeType para anti-aliasing suave):
+  ──────────────────────────────────────────────
+  io.Fonts->AddFontFromFileTTF("Rajdhani-SemiBold.ttf", 13.0f);    ← default UI
+  io.Fonts->AddFontFromFileTTF("JetBrainsMono-Regular.ttf", 11.0f); ← data/code
+  io.Fonts->AddFontFromFileTTF("Rajdhani-Bold.ttf", 18.0f);         ← headers grandes
+  io.Fonts->AddFontFromFileTTF("Syncopate-Bold.ttf", 20.0f);        ← FORGE logo
+
+  ICONOS (ImDrawList custom shapes):
+  ───────────────────────────────────
+  Los iconos NO son imágenes. Son funciones C++ que dibujan
+  con ImDrawList primitivas (AddTriangle, AddCircle, AddLine, etc.)
+  Esto permite:
+  - Escalar a cualquier tamaño sin pixelación
+  - Colorearse dinámicamente (hover, active, etc.)
+  - Ser mid-poly: hexágonos, cristales, formas geométricas
+
+  Ejemplo de ícono de Mesh:
+  void DrawIconMesh(ImVec2 pos, float size, ImU32 color) {
+      ImDrawList* dl = ImGui::GetWindowDrawList();
+      float h = size * 0.866f;
+      ImVec2 p0 = {pos.x, pos.y - size*0.6f};           // apex
+      ImVec2 p1 = {pos.x - size*0.5f, pos.y + h*0.4f};  // left
+      ImVec2 p2 = {pos.x + size*0.5f, pos.y + h*0.4f};  // right
+      dl->AddTriangle(p0, p1, p2, color, 1.2f);
+      // líneas internas del mid-poly
+      ImVec2 mid01 = {(p0.x+p1.x)/2, (p0.y+p1.y)/2};
+      ImVec2 mid12 = {(p1.x+p2.x)/2, (p1.y+p2.y)/2};
+      ImVec2 mid02 = {(p0.x+p2.x)/2, (p0.y+p2.y)/2};
+      ImVec2 center = {(p0.x+p1.x+p2.x)/3, (p0.y+p1.y+p2.y)/3};
+      dl->AddLine(center, mid01, color&0x88FFFFFF, 0.8f);
+      dl->AddLine(center, mid12, color&0x88FFFFFF, 0.8f);
+      dl->AddLine(center, mid02, color&0x88FFFFFF, 0.8f);
+  }
+
+  PANEL BASE CLASS:
+  ─────────────────
+  class PanelBase {
+  public:
+      std::string title;
+      bool        open = true;
+      bool        focused = false;
+      ImGuiWindowFlags flags = 0;
+
+      virtual void OnImGui() = 0;        ← override con el contenido del panel
+      virtual void OnUpdate(float dt) {} ← lógica non-UI (opcional)
+      virtual void OnEvent(Event& e) {}  ← manejo de shortcuts
+
+      void Render() {
+          if (!open) return;
+          ImGui::SetNextWindowSize(defaultSize, ImGuiCond_FirstUseEver);
+          ImGui::Begin(title.c_str(), &open, flags);
+          focused = ImGui::IsWindowFocused();
+          OnImGui();
+          ImGui::End();
+      }
+  };
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+27. CONFIGURACIÓN DE VENTANAS & DOCKING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  DOCKSPACE PRINCIPAL:
+  ─────────────────────
+  En App::RenderUI() cada frame:
+  ImGui::DockSpaceOverViewport(ImGui::GetMainViewport(),
+                               ImGuiDockNodeFlags_PassthruCentralNode);
+
+  LAYOUT DEFAULT (primera vez):
+  ──────────────────────────────
+  ImGuiID dockspace = ImGui::GetID("MainDockspace");
+  ImGui::DockBuilderRemoveNode(dockspace);
+  ImGui::DockBuilderAddNode(dockspace, ImGuiDockNodeFlags_DockSpace);
+  ImGui::DockBuilderSetNodeSize(dockspace, viewport_size);
+
+  // Dividir: Left 252px | Center | Right 270px
+  ImGuiID left, center_right;
+  ImGui::DockBuilderSplitNode(dockspace, ImGuiDir_Left, 252.0f/total_w,
+                              &left, &center_right);
+
+  ImGuiID center, right;
+  ImGui::DockBuilderSplitNode(center_right, ImGuiDir_Right, 270.0f/remaining_w,
+                              &right, &center);
+
+  // Bottom del center: timeline (54px)
+  ImGuiID center_main, bottom;
+  ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, 54.0f/center_h,
+                              &bottom, &center_main);
+
+  // Bottom del left: asset browser (220px)
+  ImGuiID hierarchy, assets;
+  ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, 220.0f/left_h,
+                              &assets, &hierarchy);
+
+  ImGui::DockBuilderDockWindow("Scene##panel",   hierarchy);
+  ImGui::DockBuilderDockWindow("Assets##panel",  assets);
+  ImGui::DockBuilderDockWindow("Viewport##panel", center_main);
+  ImGui::DockBuilderDockWindow("Timeline##panel", bottom);
+  ImGui::DockBuilderDockWindow("Inspector##panel", right);
+  ImGui::DockBuilderFinish(dockspace);
+
+  PERSISTENCIA DE LAYOUT:
+  ────────────────────────
+  ImGui::SaveIniSettingsToDisk("forge_layout.ini");
+  ImGui::LoadIniSettingsFromDisk("forge_layout.ini");  ← al inicio
+  Layout guardado por proyecto (cada proyecto puede tener su layout)
+
+  VENTANAS ADICIONALES (flotantes o dockables):
+  ─────────────────────────────────────────────
+  - Console Log           → dock en bottom o flotante
+  - Material Editor       → tab en center o ventana flotante
+  - Shader Graph          → tab en center o ventana maximizada
+  - Profiler              → flotante en esquina
+  - Physics Debug         → overlay sobre viewport
+  - Lua Console           → flotante o dock en bottom
+  - Settings              → modal/flotante
+  - Audio Mixer           → flotante
+  - Animator State Machine → tab en center o flotante grande
+  Todas las ventanas son dockables y recordables.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+29. ANTI-LLVMPIPE — GPU FORCE FLAGS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  PROBLEMA: En sistemas sin GPU dedicada o en entornos virtuales,
+  Mesa puede caer en llvmpipe (software rasterizer, ~2fps en 3D complejo).
+  FORGE detecta esto y actúa.
+
+  DETECCIÓN:
+  ──────────
+  Después de InitWindow() de Raylib:
+  const char* renderer = (const char*)glGetString(GL_RENDERER);
+  const char* vendor   = (const char*)glGetString(GL_VENDOR);
+  bool is_software = (strstr(renderer, "llvmpipe") != nullptr ||
+                      strstr(renderer, "softpipe") != nullptr ||
+                      strstr(renderer, "Microsoft Basic Render") != nullptr ||
+                      strstr(renderer, "Software Rasterizer") != nullptr);
+  if (is_software) {
+      ShowMessageBox("FORGE requiere una GPU con soporte OpenGL ES 3.0.\n"
+                     "Renderer detectado: " + renderer + "\n"
+                     "El editor no puede funcionar en modo software.");
+      CloseWindow();
+      return -1;
+  }
+
+  WINDOWS — FORCE DISCRETE GPU:
+  ───────────────────────────────
+  // En el archivo de resources o en el .cpp principal:
+  // Fuerza NVIDIA Optimus y AMD PowerXpress a usar GPU discreta
+  extern "C" {
+      __declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
+      __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+  }
+  // Esto es detectado por los drivers antes del init de OpenGL
+
+  LINUX — FORCE DISCRETE GPU (NVIDIA Optimus):
+  ──────────────────────────────────────────────
+  // Antes de InitWindow(), establecer env vars programáticamente:
+  setenv("__NV_PRIME_RENDER_OFFLOAD", "1", 1);
+  setenv("__NV_PRIME_RENDER_OFFLOAD_PROVIDER", "NVIDIA-G0", 1);
+  setenv("__GLX_VENDOR_LIBRARY_NAME", "nvidia", 1);
+  setenv("__EGL_VENDOR_LIBRARY_FILENAMES",
+         "/usr/share/glvnd/egl_vendor.d/10_nvidia.json", 1);
+  // Para AMD DRI_PRIME:
+  setenv("DRI_PRIME", "1", 1);
+
+  DETECCIÓN AVANZADA DE GPU:
+  ───────────────────────────
+  struct GPUInfo {
+      char renderer[256];
+      char vendor[128];
+      int  gl_major, gl_minor;     // versión OpenGL
+      int  max_texture_size;       // min 8192 para FORGE completo
+      int  max_draw_buffers;       // min 4 para GBuffer completo
+      int  max_uniform_buffers;    // min 36 para UBOs de luz
+      bool has_anisotropic;        // extensión EXT_texture_filter_anisotropic
+      bool has_float_textures;     // OES_texture_float para HDR
+      bool has_depth_texture;      // para shadow maps
+      bool has_geometry_shaders;   // GLES 3.2 o extension
+      bool has_instancing;         // GLES 3.0+
+      bool has_transform_feedback; // GLES 3.0+
+      int64_t vram_bytes;          // via NVX_gpu_memory_info o equivalente
+  };
+
+  GPUInfo QueryGPUInfo() {
+      GPUInfo info;
+      glGetIntegerv(GL_MAX_TEXTURE_SIZE, &info.max_texture_size);
+      glGetIntegerv(GL_MAX_DRAW_BUFFERS, &info.max_draw_buffers);
+      // ... etc
+      // VRAM en NVIDIA:
+      if (GLAD_GL_NVX_gpu_memory_info) {
+          GLint total_kb;
+          glGetIntegerv(GPU_MEMORY_INFO_TOTAL_AVAILABLE_MEMORY_NVX, &total_kb);
+          info.vram_bytes = (int64_t)total_kb * 1024;
+      }
+      return info;
+  }
+
+  REQUIREMENTS MÍNIMOS:
+  ─────────────────────
+  - OpenGL ES 3.0 (equivalente a OpenGL 4.3 core features)
+  - Max Texture Size: 4096 (8192 recomendado)
+  - Max Draw Buffers: 4 (para GBuffer deferred)
+  - EXT_texture_float o GL_OES_texture_float
+  - EXT_depth_texture o GL_OES_depth_texture
+  - VRAM: mínimo 512MB, recomendado 2GB+
+
+  Si no se cumplen los mínimos, el editor:
+  1. Muestra un diálogo con los requisitos faltantes
+  2. Ofrece modo degradado: Forward rendering sin deferred,
+     sin shadows, sin HDR, sin SSAO
+  3. Permite continuar bajo su propio riesgo
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+25. ROADMAP DE IMPLEMENTACIÓN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  FASE 1 — FOUNDATION (Semanas 1-4)
+  ───────────────────────────────────
+  ✦ Setup CMake + dependencias (Raylib, ImGui, rlImGui)
+  ✦ Window + OpenGL ES3 context + GPU detection/validation
+  ✦ ImGui setup con tema FORGE custom + fonts
+  ✦ DockSpace + layout inicial (left/center/right/bottom)
+  ✦ ECS básico (Transform + MeshRenderer + Name + Relationship)
+  ✦ Viewport básico: render de meshes con shader Phong simple
+  ✦ Scene Hierarchy panel (árbol básico + select)
+  ✦ Inspector panel (solo Transform component)
+  ✦ Asset manager básico (load texture + mesh desde disco)
+  ✦ Gizmos con ImGuizmo (translate)
+
+  FASE 2 — RENDERER (Semanas 5-8)
+  ──────────────────────────────────
+  ✦ Shader PBR completo (vertex + fragment)
+  ✦ GBuffer setup para deferred rendering
+  ✦ IBL (cargar HDR, generar irradiance + prefilter)
+  ✦ Shadow mapping (directional con PCF)
+  ✦ Post-processing: bloom + tone mapping ACES
+  ✦ SSAO básico
+  ✦ Infinite grid shader
+  ✦ Object picking (ID buffer)
+  ✦ Selection outline (stencil)
+  ✦ GPU Profiler con timer queries
+
+  FASE 3 — ASSET PIPELINE (Semanas 9-12)
+  ─────────────────────────────────────────
+  ✦ Asset Database + UUID + meta files
+  ✦ Texture importer (PNG/JPG/HDR + DDS compression)
+  ✦ Mesh importer (cgltf + meshoptimizer + LOD generation)
+  ✦ Asset browser panel con thumbnails
+  ✦ Hot reload (efsw + reimport automático)
+  ✦ Drag & drop assets → viewport / inspector
+  ✦ Material system (PBR + Toon + Unlit)
+  ✦ Material editor panel
+
+  FASE 4 — PHYSICS & SCRIPTING (Semanas 13-16)
+  ───────────────────────────────────────────────
+  ✦ Jolt Physics integration (basic shapes + rigid bodies)
+  ✦ Physics debug renderer
+  ✦ LuaJIT + sol3 setup
+  ✦ Lua bindings para Transform, Input, Physics básico
+  ✦ LuaScript component + hot reload
+  ✦ Lua Console panel
+
+  FASE 5 — ANIMATION & TIMELINE (Semanas 17-20)
+  ────────────────────────────────────────────────
+  ✦ AnimationClip + keyframes + interpolación
+  ✦ Timeline panel (dope sheet)
+  ✦ Curve editor
+  ✦ Skeleton + skinning (GPU)
+  ✦ glTF animation import
+  ✦ Animation State Machine básica
+
+  FASE 6 — SHADER GRAPH (Semanas 21-24)
+  ────────────────────────────────────────
+  ✦ ax::NodeEditor o imnodes setup
+  ✦ Nodos básicos (Texture, Math, Output)
+  ✦ Compilador de grafo → GLSL ES3
+  ✦ Live preview en viewport
+  ✦ ES2 fallback compilation
+
+  FASE 7 — AUDIO & POLISH (Semanas 25-28)
+  ──────────────────────────────────────────
+  ✦ SoLoud integration
+  ✦ AudioSource component 3D
+  ✦ Audio Mixer panel
+  ✦ Undo/Redo completo para todas las operaciones
+  ✦ Prefab system
+  ✦ Build system básico (export para Windows/Linux)
+
+  FASE 8 — ANDROID & RELEASE (Semanas 29-32)
+  ─────────────────────────────────────────────
+  ✦ Android NDK setup + cmake android preset
+  ✦ Touch input adaptation
+  ✦ Android asset packaging
+  ✦ Performance profiling en dispositivo
+  ✦ Documentación de usuario
+  ✦ v1.0.0-alpha release
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+30. GLOSARIO TÉCNICO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  rlgl          → Capa de abstracción OpenGL interna de Raylib
+  GBuffer       → G-Buffer: textures que guardan geometría para deferred lighting
+  Deferred      → Técnica donde la iluminación se calcula en una pasada separada
+  Forward       → Técnica donde cada objeto se ilumina durante su propio draw call
+  IBL           → Image-Based Lighting: usar HDR images como fuente de luz ambiental
+  PBR           → Physically Based Rendering: metallic/roughness workflow
+  CSM           → Cascaded Shadow Maps: múltiples shadow maps a distintas distancias
+  PCF           → Percentage Closer Filtering: sombras suaves
+  SSAO          → Screen-Space Ambient Occlusion
+  FXAA          → Fast Approximate Anti-Aliasing: AA en post-process
+  ACES          → Academy Color Encoding System: tone mapping cinematográfico
+  LUT           → Look-Up Table: texture usada para color grading
+  LTC           → Linearly Transformed Cosines: para area lights PBR
+  MikkTSpace    → Algoritmo estándar para calcular tangentes de normal mapping
+  ORM           → Occlusion/Roughness/Metallic empaquetados en un solo texture
+  BC1-BC7       → Compresión de texturas para GPU (Block Compression)
+  VAO/VBO/IBO   → Vertex Array Object / Vertex Buffer Object / Index Buffer Object
+  UBO           → Uniform Buffer Object: bloque de uniforms compartido entre shaders
+  llvmpipe      → Software rasterizer de Mesa (CPU fallback, muy lento)
+  DRI_PRIME     → Variable Linux para seleccionar GPU discreta AMD/Intel
+  NvOptimus     → Sistema NVIDIA para laptops con GPU dedicada + integrada
+  ECS           → Entity-Component-System: arquitectura de juego data-oriented
+  MRT           → Multiple Render Targets: render a varias texturas simultáneamente
+  FBO           → Framebuffer Object: render target OpenGL
+  CPM           → CMake Package Manager: gestión de deps via FetchContent
+  ImGuizmo      → Librería de gizmos 3D para Dear ImGui
+  sol3          → Binding C++ <-> Lua con seguridad de tipos en compile-time
+  LuaJIT        → Lua con compilador JIT, 10-40x más rápido que Lua 5.x
+  efsw          → Event File System Watcher: monitoreo de cambios en archivos
+  meshoptimizer → Herramientas de optimización y simplificación de meshes
+  cgltf         → Parser C single-header para glTF 2.0
+  SoLoud        → Audio engine C++ con positional 3D y efectos
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  FORGE Asset Editor — Complete Architecture v1.0
+  Prepared for: Windows 10/11 · Linux (Ubuntu 22.04+, Arch, Fedora) · Android 8.0+
+  GPU Requirement: OpenGL ES 3.0 (GLES 3.2 for advanced features)
+  Renderer: Hardware GPU only — No llvmpipe, no software fallback
+  Base Engine: Raylib 5.5 + rlgl
+  UI Framework: Dear ImGui (docking branch) + rlImGui
+  Build: CMake 3.28 + Ninja + CPM.cmake
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
