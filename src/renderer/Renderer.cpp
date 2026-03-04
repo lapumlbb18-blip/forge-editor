@@ -1,5 +1,5 @@
 #include "Renderer.h"
-#include "Logger.h"
+#include "core/Logger.h"
 
 namespace forge {
 
@@ -12,23 +12,23 @@ Renderer::~Renderer() {
 
 bool Renderer::Init(const RendererConfig& config) {
     m_Config = config;
-    
+
     // Setup default camera
     m_Camera.position = (Vector3){ 5.0f, 5.0f, 5.0f };
     m_Camera.target = (Vector3){ 0.0f, 0.0f, 0.0f };
     m_Camera.up = (Vector3){ 0.0f, 1.0f, 0.0f };
     m_Camera.fovy = 45.0f;
     m_Camera.projection = CAMERA_PERSPECTIVE;
-    
+
     // Create framebuffer for post-processing
     m_FrameBuffer = LoadRenderTexture(config.screenWidth, config.screenHeight);
     if (m_FrameBuffer.id == 0) {
         FORGE_LOG_WARN("Failed to create framebuffer");
     }
-    
+
     FORGE_LOG_INFO("Renderer initialized");
     FORGE_LOG_INFO("Screen size: " + std::to_string(config.screenWidth) + "x" + std::to_string(config.screenHeight));
-    
+
     return true;
 }
 
@@ -37,7 +37,7 @@ void Renderer::Shutdown() {
         UnloadRenderTexture(m_FrameBuffer);
         m_FrameBuffer = { 0 };
     }
-    
+
     FORGE_LOG_INFO("Renderer shutdown");
 }
 

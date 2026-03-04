@@ -1,5 +1,5 @@
 #include "SceneSerializer.h"
-#include "Logger.h"
+#include "core/Logger.h"
 #include <fstream>
 
 namespace forge {
