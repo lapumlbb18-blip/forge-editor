@@ -15,9 +15,9 @@ bool Window::Create(const WindowConfig& config) {
         FORGE_LOG_WARN("Window already created");
         return true;
     }
-    
+
     m_Config = config;
-    
+
     // Set window hints
     if (config.resizable) {
         SetConfigFlags(FLAG_WINDOW_RESIZABLE);
@@ -35,28 +35,22 @@ bool Window::Create(const WindowConfig& config) {
     if (config.undecorated) {
         SetConfigFlags(FLAG_WINDOW_UNDECORATED);
     }
-    
+
     // Create window
     InitWindow(config.width, config.height, config.title.c_str());
-    
+
     if (!IsWindowReady()) {
         FORGE_LOG_ERROR("Failed to create window");
         return false;
     }
-    
+
     // Set minimum window size
     SetWindowMinSize(config.minX, config.minY);
-    
-    // Get monitor info for fullscreen toggle
-    m_Monitor = GetMonitorPhysicalWidth(0) > 0 ? GetCurrentMonitor() : nullptr;
-    if (m_Monitor) {
-        m_VideoMode = GetMonitorMode(m_Monitor, 0);
-    }
-    
+
     m_Created = true;
-    
+
     FORGE_LOG_INFO("Window created: " + std::to_string(config.width) + "x" + std::to_string(config.height));
-    
+
     return true;
 }
 
@@ -64,10 +58,10 @@ void Window::Close() {
     if (!m_Created) {
         return;
     }
-    
+
     CloseWindow();
     m_Created = false;
-    
+
     FORGE_LOG_INFO("Window closed");
 }
 
@@ -115,11 +109,11 @@ void Window::SetFullscreen(bool fullscreen) {
     if (fullscreen == m_Fullscreen) {
         return;
     }
-    
+
     if (fullscreen) {
         // Enter fullscreen
-        int monitorWidth = GetMonitorWidth(m_Monitor);
-        int monitorHeight = GetMonitorHeight(m_Monitor);
+        int monitorWidth = GetMonitorWidth(0);
+        int monitorHeight = GetMonitorHeight(0);
         SetWindowSize(monitorWidth, monitorHeight);
         SetWindowPosition(0, 0);
         m_Fullscreen = true;
@@ -164,12 +158,12 @@ float Window::GetDPI() const {
 }
 
 std::string Window::GetClipboardText() const {
-    const char* text = GetClipboardText();
+    const char* text = ::GetClipboardText();
     return text ? text : "";
 }
 
 void Window::SetClipboardText(const std::string& text) {
-    SetClipboardText(text.c_str());
+    ::SetClipboardText(text.c_str());
 }
 
 } // namespace forge

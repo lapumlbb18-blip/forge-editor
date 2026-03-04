@@ -62,10 +62,6 @@ private:
     WindowConfig m_Config;
     bool m_Created = false;
     bool m_Fullscreen = false;
-    
-    // Monitor info for fullscreen
-    GLFWmonitor* m_Monitor = nullptr;
-    const GLFWvidmode* m_VideoMode = nullptr;
 };
 
 } // namespace forge
