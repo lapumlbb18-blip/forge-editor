@@ -13,9 +13,7 @@ jobs:
           cmake-version: '3.20.0'
       - name: Configure CMake (Windows)
         run: |
-          mkdir build
-          cd build
-          cmake .. -G "Visual Studio 17 2022"
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
       - name: Build (Windows)
         run: cmake --build build --config Release
 
@@ -31,8 +29,6 @@ jobs:
           cmake-version: '3.20.0'
       - name: Configure CMake (Linux)
         run: |
-          mkdir build
-          cd build
-          cmake ..
+          cmake -S . -B build
       - name: Build (Linux)
         run: cmake --build build
