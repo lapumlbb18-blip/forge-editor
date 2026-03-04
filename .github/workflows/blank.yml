@@ -12,8 +12,7 @@ jobs:
         with:
           cmake-version: '3.20.0'
       - name: Configure CMake (Windows)
-        run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
       - name: Build (Windows)
         run: cmake --build build --config Release
 
@@ -22,13 +21,23 @@ jobs:
     steps:
       - uses: actions/checkout@v3
       - name: Install Dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential libx11-dev libgl1-mesa-dev libasound2-dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            libgl1-mesa-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libxcursor-dev \
+            libxinerama-dev \
+            libwayland-dev \
+            libxkbcommon-dev
       - name: Install CMake
         uses: jwlawson/actions-setup-cmake@v1
         with:
           cmake-version: '3.20.0'
       - name: Configure CMake (Linux)
-        run: |
-          cmake -S . -B build
+        run: cmake -S . -B build
       - name: Build (Linux)
         run: cmake --build build
