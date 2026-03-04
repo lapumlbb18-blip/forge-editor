@@ -1,4 +1,3 @@
-```yaml
 name: Build FORGE Editor
 
 on: [push, pull_request]
@@ -7,51 +6,33 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-    - uses: actions/checkout@v3
-    - name: Install CMake
-      uses: jwlawson/actions-setup-cmake@v1
-      with:
-        cmake-version: '3.20.0'
-    - name: Configure CMake (Windows)
-      run: |
-        mkdir build
-        cd build
-        cmake .. -G "Visual Studio 17 2022"
-    - name: Build (Windows)
-      run: cmake --build build --config Release
+      - uses: actions/checkout@v3
+      - name: Install CMake
+        uses: jwlawson/actions-setup-cmake@v1
+        with:
+          cmake-version: '3.20.0'
+      - name: Configure CMake (Windows)
+        run: |
+          mkdir build
+          cd build
+          cmake .. -G "Visual Studio 17 2022"
+      - name: Build (Windows)
+        run: cmake --build build --config Release
 
   build-linux:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
-    - name: Install Dependencies
-      run: sudo apt-get update && sudo apt-get install -y build-essential libx11-dev libgl1-mesa-dev libasound2-dev
-    - name: Install CMake
-      uses: jwlawson/actions-setup-cmake@v1
-      with:
-        cmake-version: '3.20.0'
-    - name: Configure CMake (Linux)
-      run: |
-        mkdir build
-        cd build
-        cmake ..
-    - name: Build (Linux)
-      run: cmake --build build
-
-  # build-android: # Requiere configuración más avanzada, como NDK, SDK y licencias de Android Studio.
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #   - uses: actions/checkout@v3
-  #   - name: Setup Java
-  #     uses: actions/setup-java@v3
-  #     with:
-  #       distribution: 'temurin'
-  #       java-version: '17'
-  #   - name: Setup Android SDK
-  #     uses: android-actions/setup-android@v2
-  #     with:
-  #       api-level: '33'
-  #       ndk-version: '25.2.8790209'
-  #   - name: Build Android Project
-  #     run: cd android && ./gradlew build
-```
+      - uses: actions/checkout@v3
+      - name: Install Dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libx11-dev libgl1-mesa-dev libasound2-dev
+      - name: Install CMake
+        uses: jwlawson/actions-setup-cmake@v1
+        with:
+          cmake-version: '3.20.0'
+      - name: Configure CMake (Linux)
+        run: |
+          mkdir build
+          cd build
+          cmake ..
+      - name: Build (Linux)
+        run: cmake --build build
